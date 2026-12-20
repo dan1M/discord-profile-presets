@@ -9,6 +9,8 @@ presets/
 # Python
 __pycache__/
 *.pyc
+.venv/
+uv.lock
 
 # OS / editors
 .DS_Store
