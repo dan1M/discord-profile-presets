@@ -7,7 +7,7 @@ The script talks directly to the Discord API, so it works **with any client**, i
 > [!WARNING]
 > **This script drives your account through the API, which goes against Discord's Terms of Service.** Your account could be limited or suspended, although this is unlikely with occasional use. It also relies on undocumented endpoints that may change without notice. Read the [Disclaimer](#disclaimer) before using it.
 
-- A single Python file, **no dependencies** (Python 3.8+)
+- A single Python file, **no dependencies** (Python 3.8+, or just [uv](https://docs.astral.sh/uv/))
 - An interactive menu, plus commands for scripts and shortcuts
 - **One `.json` file per preset**, images included: easy to copy, rename or back up
 - Your token is **never saved** to disk
@@ -26,23 +26,17 @@ The script talks directly to the Discord API, so it works **with any client**, i
 
 ## Installation
 
-1. Install [Python 3.8+](https://www.python.org/downloads/). On Windows, tick "Add Python to PATH".
-2. Download `discord_presets.py` (**Code → Download ZIP**, or `git clone`).
-3. Run it:
+1. Download the zip of the latest version from the [**Releases**](../../releases/latest) page and unzip it wherever you like. Your presets will be stored in a `presets/` folder next to the script.
+2. Run it with **one** of these:
 
-```
-python discord_presets.py
-```
+| You have… | Command |
+|---|---|
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) (easiest: it fetches Python for you) | `uv run discord_presets.py` |
+| [Python 3.8+](https://www.python.org/downloads/) (on Windows, tick "Add Python to PATH") | `python discord_presets.py` |
 
-### Alternative: with uv (no Python install needed)
+Every command below works the same way with either, e.g. `uv run discord_presets.py apply gaming`.
 
-[uv](https://docs.astral.sh/uv/) downloads a suitable Python by itself if you don't have one:
-
-```
-uv run discord_presets.py
-```
-
-Every command works the same way, e.g. `uv run discord_presets.py apply gaming`.
+To update, download the new release and replace `discord_presets.py`. Your `presets/` folder stays as is.
 
 ## Usage
 
@@ -137,6 +131,23 @@ Tip: a folder inside OneDrive, Google Drive or Dropbox gives you your presets on
 - **"Discord wants a captcha"**: Discord wants a verification for this change. Make a change by hand in the app, then try again later.
 - **The script is waiting on its own**: that's Discord's rate limit. It waits, then carries on.
 - **The profile doesn't update on screen**: reload Discord (Ctrl+R), or wait a few seconds.
+
+## Development
+
+```
+git clone https://github.com/dan1M/discord-profile-presets
+cd discord-profile-presets
+python -m unittest discover tests     # offline tests, the API is mocked
+```
+
+Rules of the project: everything stays in `discord_presets.py`, standard library only, English only. Run the tests after any change. The tests never touch a real account. See [`CLAUDE.md`](CLAUDE.md) for the code map and the API notes.
+
+### Releasing
+
+1. Bump `__version__` in `discord_presets.py` and commit.
+2. `git tag vX.Y.Z && git push origin main --tags`
+
+The [release workflow](.github/workflows/release.yml) checks that the tag matches `__version__`, runs the tests, and publishes the release with its zip.
 
 ## Disclaimer
 
