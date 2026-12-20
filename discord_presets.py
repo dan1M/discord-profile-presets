@@ -506,7 +506,7 @@ def interactive():
 def main():
     global PRESETS_DIR
     ap = argparse.ArgumentParser(
-        prog="discord_presets",
+        prog="discord-presets",
         description="Save and apply Discord profile presets. "
                     "No command: interactive menu.")
     ap.add_argument("--dir", metavar="FOLDER",

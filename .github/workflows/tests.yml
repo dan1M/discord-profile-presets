@@ -30,3 +30,27 @@ jobs:
       - run: python -m py_compile discord_presets.py
       - run: python -m unittest discover tests -v
       - run: python discord_presets.py --version
+
+  # Runs the one-line installers from this checkout and checks the command works.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          DPP_SOURCE="$PWD" sh install.sh
+          "$HOME/.local/bin/discord-presets" --version
+          "$HOME/.local/bin/discord-presets" list
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:DPP_SOURCE = "$PWD"
+          ./install.ps1
+          & "$env:USERPROFILE\.local\bin\discord-presets.exe" --version
+          & "$env:USERPROFILE\.local\bin\discord-presets.exe" list
