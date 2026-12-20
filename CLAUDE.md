@@ -16,7 +16,8 @@ to the API directly works with any client.
 
 - **One file, standard library only.** Everything lives in `discord_presets.py`.
   No third-party packages (no `requests`, `rich`, `click`...). Must run on
-  Python 3.8+ on Windows, macOS and Linux.
+  Python 3.8+ on Windows, macOS and Linux. Keep the PEP 723 `# /// script` header
+  at the top (lets `uv run` work) with `dependencies = []`.
 - **All user-facing text is in English** (CLI messages, README, comments).
 - **Never write the token to disk**, never log or print it, never add a
   "remember my token" option that stores it in a file. Only the `DISCORD_TOKEN`
@@ -79,6 +80,7 @@ Presets dir: `--dir` > `$DISCORD_PRESETS_DIR` > `presets/` next to the script.
 
 ```
 python discord_presets.py                 # interactive menu
+uv run discord_presets.py                 # same, via uv (PEP 723 header at the top of the file)
 python -m unittest discover tests         # run tests (offline)
 python -m py_compile discord_presets.py   # quick syntax check
 ```
@@ -95,5 +97,6 @@ behavior.
    release with `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE).
 
 Ideas parked for later: `.exe` builds with PyInstaller in GitHub Actions (presets
-dir must then sit next to `sys.executable` when `sys.frozen`), `pipx` install via
-`pyproject.toml` (presets dir must move to a user folder), server profiles.
+dir must then sit next to `sys.executable` when `sys.frozen`), `pipx`/`uv tool`
+install via `pyproject.toml` (presets dir must move to a user folder; same issue
+for `uv run <raw GitHub URL>`, which runs from a temp cache), server profiles.

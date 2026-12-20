@@ -34,6 +34,16 @@ The script talks directly to the Discord API, so it works **with any client**, i
 python discord_presets.py
 ```
 
+### Alternative: with uv (no Python install needed)
+
+[uv](https://docs.astral.sh/uv/) downloads a suitable Python by itself if you don't have one:
+
+```
+uv run discord_presets.py
+```
+
+Every command works the same way, e.g. `uv run discord_presets.py apply gaming`.
+
 ## Usage
 
 ### Interactive menu

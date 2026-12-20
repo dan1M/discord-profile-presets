@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.8"
+# dependencies = []
+# ///
 """
 Discord Profile Presets
 Save your Discord profile (display name, avatar, banner, pronouns, colors...)
