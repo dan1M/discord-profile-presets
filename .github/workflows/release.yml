@@ -38,6 +38,9 @@ jobs:
       - name: Check that the script compiles
         run: python3 -m py_compile discord_presets.py
 
+      - name: Run tests
+        run: python3 -m unittest discover tests -v
+
       - name: Build zip
         run: |
           NAME="discord-profile-presets-${GITHUB_REF_NAME}"
