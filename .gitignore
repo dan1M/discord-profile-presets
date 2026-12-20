@@ -1,0 +1,17 @@
+# Presets personnels : contiennent tes images et infos de profil, à ne jamais publier
+presets/
+*.tmp
+
+# Secrets
+.env
+*.token
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
