@@ -36,6 +36,12 @@ The script talks directly to the Discord API, so it works **with any client**, i
 
 Every command below works the same way with either, e.g. `uv run discord_presets.py apply gaming`.
 
+Works on **Windows, macOS and Linux**. Depending on your system, the Python command may have another name:
+
+- **macOS / Linux:** use `python3` instead of `python`.
+- **Windows:** if `python` isn't found, try `py`.
+- **macOS with Python from python.org:** run **Install Certificates.command** once (in Applications → Python 3.x), otherwise HTTPS requests fail with a certificate error.
+
 To update, download the new release and replace `discord_presets.py`. Your `presets/` folder stays as is.
 
 ## Usage
@@ -127,6 +133,8 @@ Tip: a folder inside OneDrive, Google Drive or Dropbox gives you your presets on
 
 ## Troubleshooting
 
+- **"SSL certificate check failed"**: your Python can't verify HTTPS certificates. On macOS, run **Install Certificates.command** (Applications → Python 3.x), or use uv.
+- **The token prompt shows what you type, or doesn't accept pasting** (Git Bash / mintty on Windows): use Windows Terminal, PowerShell or cmd instead, or set the `DISCORD_TOKEN` environment variable.
 - **"Invalid or expired token"**: get a new token. It changes when you change your password or log out of all devices.
 - **"Discord wants a captcha"**: Discord wants a verification for this change. Make a change by hand in the app, then try again later.
 - **The script is waiting on its own**: that's Discord's rate limit. It waits, then carries on.

@@ -152,6 +152,12 @@ def request(method, url, token=None, body=None, raw=False):
             detail = _first_error(payload.get("errors")) or payload.get("message") or txt[:200]
             raise ApiError(f"Discord refused ({e.code}): {detail}")
         except urllib.error.URLError as e:
+            if "CERTIFICATE_VERIFY_FAILED" in str(e.reason):
+                fix = ("run \"Install Certificates.command\" from your Python folder in "
+                       "Applications" if sys.platform == "darwin"
+                       else "update your system's CA certificates")
+                raise ApiError(f"SSL certificate check failed. Your Python can't verify "
+                               f"HTTPS certificates: {fix}, or use uv instead.")
             raise ApiError(f"Network error: {e.reason}")
     raise ApiError("Rate limited too many times in a row, try again in a few minutes.")
 

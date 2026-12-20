@@ -1,0 +1,32 @@
+# Runs the offline test suite on Windows, macOS and Linux, on the oldest and
+# newest supported Python, for every push and pull request.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+        python: ["3.8", "3.13"]
+        exclude:
+          - os: macos-latest   # Apple Silicon runners have no Python 3.8 build
+            python: "3.8"
+        include:
+          - os: macos-13       # Intel runner, still has 3.8
+            python: "3.8"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m py_compile discord_presets.py
+      - run: python -m unittest discover tests -v
+      - run: python discord_presets.py --version
