@@ -35,6 +35,10 @@ to the API directly works with any client.
 ```
 discord_presets.py              the whole tool
 tests/test_presets.py           offline unittest suite (mocked API)
+pyproject.toml                  hatchling packaging: `discord-presets` command, version read from __version__
+install.sh / install.ps1        one-line installers: install uv if missing, then `uv tool install`
+                                (DPP_SOURCE env var overrides the source, used by CI and for local testing)
+.github/workflows/tests.yml     tests on Windows/macOS/Linux x Python 3.8/3.13 + installer runs
 .github/workflows/release.yml   tag v* -> checks + GitHub release with zip
 README.md, LICENSE (MIT), .gitignore
 ```
@@ -63,7 +67,9 @@ the format the API expects on PATCH. Colors are RGB ints (API format).
 If you change the format in a way old files can't be read, bump `FORMAT_VERSION`
 and keep reading the old format.
 
-Presets dir: `--dir` > `$DISCORD_PRESETS_DIR` > `presets/` next to the script.
+Presets dir: `--dir` > `$DISCORD_PRESETS_DIR` > `default_presets_dir()`, which gives
+`presets/` next to the script for a portable copy, `~/discord-presets` when installed
+(script inside site-packages), and next to the executable when frozen.
 
 ## Discord API notes (undocumented, may change)
 
@@ -81,6 +87,7 @@ Presets dir: `--dir` > `$DISCORD_PRESETS_DIR` > `presets/` next to the script.
 ```
 python discord_presets.py                 # interactive menu
 uv run discord_presets.py                 # same, via uv (PEP 723 header at the top of the file)
+DPP_SOURCE="$PWD" sh install.sh           # test the installer against this checkout
 python -m unittest discover tests         # run tests (offline)
 python -m py_compile discord_presets.py   # quick syntax check
 ```
@@ -96,7 +103,11 @@ behavior.
 3. The workflow checks tag == `__version__`, runs the tests, and publishes the
    release with `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE).
 
-Ideas parked for later: `.exe` builds with PyInstaller in GitHub Actions (presets
-dir must then sit next to `sys.executable` when `sys.frozen`), `pipx`/`uv tool`
-install via `pyproject.toml` (presets dir must move to a user folder; same issue
-for `uv run <raw GitHub URL>`, which runs from a temp cache), server profiles.
+The repo slug `dan1M/discord-profile-presets` is hardcoded in install.sh, install.ps1,
+pyproject.toml and README.md: change all of them together if the repo moves.
+The installers install from the `main` branch archive (no git needed on the user's side).
+
+Ideas parked for later: `.exe` builds with PyInstaller in GitHub Actions
+(`default_presets_dir()` already handles `sys.frozen`), server profiles.
+Don't document `uv run <raw GitHub URL>`: it runs from a temp cache, so presets
+saved next to the script would be lost.

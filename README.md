@@ -26,6 +26,37 @@ The script talks directly to the Discord API, so it works **with any client**, i
 
 ## Installation
 
+### Quick install (recommended)
+
+One command, nothing else to install first: it sets up [uv](https://docs.astral.sh/uv/) and Python if needed, then adds a `discord-presets` command.
+
+**macOS / Linux**
+```
+curl -LsSf https://raw.githubusercontent.com/dan1M/discord-profile-presets/main/install.sh | sh
+```
+
+**Windows** (PowerShell)
+```
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/dan1M/discord-profile-presets/main/install.ps1 | iex"
+```
+
+Then open a new terminal and run:
+```
+discord-presets
+```
+
+Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). To update, run the install command again. To uninstall: `uv tool uninstall discord-profile-presets` (your presets stay).
+
+> Prefer to read before you run? The installers are short: [`install.sh`](install.sh), [`install.ps1`](install.ps1).
+
+If you already use uv or pipx, you can also install directly:
+```
+uv tool install git+https://github.com/dan1M/discord-profile-presets
+pipx install git+https://github.com/dan1M/discord-profile-presets
+```
+
+### Portable (no install)
+
 1. Download the zip of the latest version from the [**Releases**](../../releases/latest) page and unzip it wherever you like. Your presets will be stored in a `presets/` folder next to the script.
 2. Run it with **one** of these:
 
@@ -34,7 +65,7 @@ The script talks directly to the Discord API, so it works **with any client**, i
 | [uv](https://docs.astral.sh/uv/getting-started/installation/) (easiest: it fetches Python for you) | `uv run discord_presets.py` |
 | [Python 3.8+](https://www.python.org/downloads/) (on Windows, tick "Add Python to PATH") | `python discord_presets.py` |
 
-Every command below works the same way with either, e.g. `uv run discord_presets.py apply gaming`.
+If you installed the command, replace `python discord_presets.py` with `discord-presets` in the examples below. Otherwise every command works the same way with uv or Python, e.g. `uv run discord_presets.py apply gaming`.
 
 Works on **Windows, macOS and Linux**. Depending on your system, the Python command may have another name:
 
@@ -101,7 +132,12 @@ To avoid pasting it every time, you can set it in the `DISCORD_TOKEN` environmen
 
 ## Where are presets stored?
 
-By default, in a `presets/` folder next to the script, wherever you run it from. To use another folder:
+By default:
+
+- installed as a command: in `~/discord-presets` (your home folder);
+- portable copy: in a `presets/` folder next to the script, wherever you run it from.
+
+To use another folder:
 
 - for one command: `python discord_presets.py --dir "D:\Discord\presets" list`;
 - permanently: with the `DISCORD_PRESETS_DIR` environment variable.
