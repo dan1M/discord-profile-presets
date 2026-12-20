@@ -1,4 +1,4 @@
-# Presets personnels : contiennent tes images et infos de profil, à ne jamais publier
+# Personal presets: they contain your images and profile info, never publish them
 presets/
 *.tmp
 
@@ -10,7 +10,7 @@ presets/
 __pycache__/
 *.pyc
 
-# OS / éditeurs
+# OS / editors
 .DS_Store
 Thumbs.db
 .vscode/

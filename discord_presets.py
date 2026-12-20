@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """
 Discord Profile Presets
-Sauvegarde ton profil Discord (pseudo, avatar, bannière, pronoms, couleurs...)
-dans des presets, et réapplique-les en une commande.
+Save your Discord profile (display name, avatar, banner, pronouns, colors...)
+as presets, and switch between them with a single command.
 
-Marche avec n'importe quel client (Phoenix compris) : le script parle
-directement à l'API Discord. Aucune dépendance, Python 3.8+.
+Works with any client (Phoenix included): the script talks directly to the
+Discord API. No dependencies, Python 3.8+.
 
-  python discord_presets.py                      menu interactif
-  python discord_presets.py save <nom> [--bio]   sauve ton profil actuel
-  python discord_presets.py apply <nom>          réapplique un preset
-  python discord_presets.py list | show <nom> | delete <nom> | open
-
+  python discord_presets.py                      interactive menu
+  python discord_presets.py save <name> [--bio]  save your current profile
+  python discord_presets.py apply <name>         apply a preset
+  python discord_presets.py list | show <name> | delete <name> | open
 """
 import argparse
 import base64
@@ -40,7 +39,7 @@ PRESETS_DIR = Path(__file__).resolve().with_name("presets")
 _token = None
 
 
-# =============================================================== affichage
+# =============================================================== output
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
@@ -50,7 +49,7 @@ def _color_ok():
     if os.environ.get("NO_COLOR") or not sys.stdout.isatty():
         return False
     if os.name == "nt":
-        os.system("")  # active les couleurs ANSI dans la console Windows
+        os.system("")  # enables ANSI colors in the Windows console
     return True
 
 
@@ -84,18 +83,18 @@ def err(msg):
 def header():
     print()
     print(f"  {blurple(bold('Discord Profile Presets'))} {dim('v' + __version__)}")
-    print(f"  {dim('Dossier : ' + str(PRESETS_DIR))}")
+    print(f"  {dim('Folder: ' + str(PRESETS_DIR))}")
     print()
 
 
-# =============================================================== erreurs
+# =============================================================== errors
 
 class ApiError(Exception):
     pass
 
 
 class Cancel(Exception):
-    """L'utilisateur a annulé (entrée vide, 'non'...)."""
+    """The user cancelled (empty input, 'no'...)."""
 
 
 def _first_error(errors):
@@ -136,33 +135,33 @@ def request(method, url, token=None, body=None, raw=False):
                 payload = {}
             if e.code == 429:
                 wait = float(payload.get("retry_after", 5))
-                step(f"Discord demande de ralentir, j'attends {wait:.0f} s...")
+                step(f"Rate limited by Discord, waiting {wait:.0f}s...")
                 time.sleep(wait + 0.5)
                 continue
             if e.code == 401:
                 global _token
                 _token = None
-                raise ApiError("Token invalide ou expiré.")
+                raise ApiError("Invalid or expired token.")
             if "captcha_key" in payload or "captcha" in txt:
-                raise ApiError("Discord demande un captcha pour ce changement. Fais un "
-                               "changement à la main dans l'app, puis réessaie plus tard.")
+                raise ApiError("Discord wants a captcha for this change. Make a change "
+                               "by hand in the app, then try again later.")
             detail = _first_error(payload.get("errors")) or payload.get("message") or txt[:200]
-            raise ApiError(f"Discord a refusé ({e.code}) : {detail}")
+            raise ApiError(f"Discord refused ({e.code}): {detail}")
         except urllib.error.URLError as e:
-            raise ApiError(f"Problème réseau : {e.reason}")
-    raise ApiError("Trop de limites de débit d'affilée, réessaie dans quelques minutes.")
+            raise ApiError(f"Network error: {e.reason}")
+    raise ApiError("Rate limited too many times in a row, try again in a few minutes.")
 
 
 def get_token():
-    """Demande le token une seule fois par session. Jamais écrit sur le disque."""
+    """Asks for the token once per session. Never written to disk."""
     global _token
     if _token:
         return _token
     tok = os.environ.get("DISCORD_TOKEN", "").strip()
     if not tok:
-        print(dim("  Ton token sert à lire et modifier ton profil. Il n'est jamais enregistré."))
-        print(dim("  Comment le trouver : voir README.md, section « Token »."))
-        tok = getpass.getpass("  Token (invisible quand tu colles) : ").strip()
+        print(dim("  Your token is used to read and edit your profile. It is never saved."))
+        print(dim("  How to find it: see the \"Token\" section of README.md."))
+        tok = getpass.getpass("  Token (hidden while you paste): ").strip()
     tok = tok.strip('"').strip()
     if not tok:
         raise Cancel()
@@ -188,7 +187,7 @@ def clean_name(name):
 def preset_file(name):
     safe = clean_name(name)
     if not safe:
-        raise ApiError("Nom invalide : lettres, chiffres, espaces, _ ou - uniquement.")
+        raise ApiError("Invalid name: letters, digits, spaces, _ or - only.")
     return PRESETS_DIR / f"{safe}.json"
 
 
@@ -201,30 +200,30 @@ def all_presets():
 def load_preset(name):
     f = preset_file(name)
     if not f.exists():
-        raise ApiError(f"Pas de preset « {name} ». Tape `list` pour voir ceux qui existent.")
+        raise ApiError(f"No preset named \"{name}\". Run `list` to see your presets.")
     try:
         return f, json.loads(f.read_text(encoding="utf-8"))
     except ValueError:
-        raise ApiError(f"{f.name} est illisible (JSON cassé ?).")
+        raise ApiError(f"{f.name} can't be read (broken JSON?).")
 
 
 def image_info(uri):
     if not uri:
-        return dim("aucun(e)")
+        return dim("none")
     kind = uri[5:uri.index(";")].split("/")[1].upper()
     size = len(uri.split(",", 1)[1]) * 3 / 4
-    label = "GIF animé" if kind == "GIF" else kind
-    return f"{label} · {size / 1024 / 1024:.1f} Mo" if size > 1024 * 1024 \
-        else f"{label} · {size / 1024:.0f} Ko"
+    label = "animated GIF" if kind == "GIF" else kind
+    return f"{label} · {size / 1024 / 1024:.1f} MB" if size > 1024 * 1024 \
+        else f"{label} · {size / 1024:.0f} KB"
 
 
 def hex_color(v):
-    return f"#{v:06X}" if isinstance(v, int) else dim("aucune")
+    return f"#{v:06X}" if isinstance(v, int) else dim("none")
 
 
 def fmt_date(s):
     try:
-        return datetime.fromisoformat(s).strftime("%d/%m/%Y %H:%M")
+        return datetime.fromisoformat(s).strftime("%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
         return s or "?"
 
@@ -232,19 +231,19 @@ def fmt_date(s):
 # =============================================================== actions
 
 def ask_yes(question, default=False):
-    hint = "O/n" if default else "o/N"
+    hint = "Y/n" if default else "y/N"
     ans = input(f"  {question} [{hint}] ").strip().lower()
-    return default if not ans else ans in ("o", "oui", "y", "yes")
+    return default if not ans else ans in ("y", "yes")
 
 
 def cmd_save(name, with_bio=False, assume_yes=False):
     f = preset_file(name)
     if f.exists() and not assume_yes and sys.stdin.isatty():
-        if not ask_yes(f"Le preset « {f.stem} » existe déjà. L'écraser ?"):
+        if not ask_yes(f"Preset \"{f.stem}\" already exists. Overwrite it?"):
             raise Cancel()
 
     token = get_token()
-    step("Lecture de ton profil...")
+    step("Reading your profile...")
     me = request("GET", f"{API}/users/@me", token)
     prof = request("GET", f"{API}/users/{me['id']}/profile", token)
     up = prof.get("user_profile") or {}
@@ -262,27 +261,27 @@ def cmd_save(name, with_bio=False, assume_yes=False):
         "avatar": None,
         "banner": None,
     }
-    if with_bio:  # pas sauvée par défaut
+    if with_bio:  # not saved by default
         preset["bio"] = up.get("bio", me.get("bio")) or ""
 
     if me.get("avatar"):
-        step("Téléchargement de l'avatar...")
+        step("Downloading avatar...")
         url, ext = cdn_url("avatars", me["id"], me["avatar"])
         preset["avatar"] = to_data_uri(request("GET", url, raw=True), ext)
 
     banner = up.get("banner") or me.get("banner")
     if banner:
-        step("Téléchargement de la bannière...")
+        step("Downloading banner...")
         url, ext = cdn_url("banners", me["id"], banner)
         preset["banner"] = to_data_uri(request("GET", url, raw=True), ext)
 
     PRESETS_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".tmp")  # écriture atomique
+    tmp = f.with_suffix(".tmp")  # atomic write
     tmp.write_text(json.dumps(preset, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(f)
 
     print()
-    ok(f"Preset {bold(f.stem)} sauvé.")
+    ok(f"Preset {bold(f.stem)} saved.")
     show_details(f.stem, preset)
 
 
@@ -291,14 +290,14 @@ def cmd_apply(name, no_avatar=False, no_banner=False):
     token = get_token()
     print()
 
-    # 1) compte : pseudo + avatar
+    # 1) account: display name + avatar
     user_patch = {"global_name": p.get("global_name")}
     if not no_avatar:
         user_patch["avatar"] = p.get("avatar")
-    step("Pseudo" + ("" if no_avatar else " et avatar") + "...")
+    step("Display name" + ("" if no_avatar else " and avatar") + "...")
     request("PATCH", f"{API}/users/@me", token, user_patch)
 
-    # 2) profil : pronoms, couleurs, bannière, bio (si sauvée)
+    # 2) profile: pronouns, colors, banner, bio (if saved)
     prof_patch = {"pronouns": p.get("pronouns") or "", "accent_color": p.get("accent_color")}
     has_bio = "bio" in p
     if has_bio:
@@ -307,11 +306,11 @@ def cmd_apply(name, no_avatar=False, no_banner=False):
         prof_patch["theme_colors"] = p["theme_colors"]
     if not no_banner:
         prof_patch["banner"] = p.get("banner")
-    parts = (["bio"] if has_bio else []) + ["pronoms", "couleurs"] + ([] if no_banner else ["bannière"])
+    parts = (["bio"] if has_bio else []) + ["pronouns", "colors"] + ([] if no_banner else ["banner"])
     step(", ".join(parts).capitalize() + "...")
     request("PATCH", f"{API}/users/@me/profile", token, prof_patch)
 
-    # 3) extras boutique / Nitro : au mieux, sans bloquer le reste
+    # 3) shop / Nitro extras: best effort, never blocks the rest
     deco = p.get("avatar_decoration")
     try:
         request("PATCH", f"{API}/users/@me", token, {
@@ -319,37 +318,37 @@ def cmd_apply(name, no_avatar=False, no_banner=False):
             "avatar_decoration_sku_id": deco.get("sku_id") if deco else None,
         })
     except ApiError as e:
-        warn(f"Déco d'avatar non appliquée ({e})")
+        warn(f"Avatar decoration not applied ({e})")
     try:
         request("PATCH", f"{API}/users/@me/profile", token,
                 {"profile_effect_id": p.get("profile_effect_id")})
     except ApiError as e:
-        warn(f"Effet de profil non appliqué ({e})")
+        warn(f"Profile effect not applied ({e})")
 
     print()
-    ok(f"Preset {bold(f.stem)} appliqué. Rafraîchis Discord (Ctrl+R) si ça tarde.")
+    ok(f"Preset {bold(f.stem)} applied. Reload Discord (Ctrl+R) if it doesn't show up.")
 
 
 def show_details(name, p):
     bio = p.get("bio")
     if bio is None:
-        bio_txt = dim("non sauvée")
+        bio_txt = dim("not saved")
     else:
         first = bio.splitlines()[0] if bio else ""
-        bio_txt = (first[:40] + "…") if len(first) > 40 or "\n" in bio else (first or dim("vide"))
+        bio_txt = (first[:40] + "…") if len(first) > 40 or "\n" in bio else (first or dim("empty"))
     theme = p.get("theme_colors")
     rows = [
-        ("Pseudo", p.get("global_name") or dim("aucun")),
-        ("Pronoms", p.get("pronouns") or dim("aucun")),
+        ("Name", p.get("global_name") or dim("none")),
+        ("Pronouns", p.get("pronouns") or dim("none")),
         ("Bio", bio_txt),
         ("Avatar", image_info(p.get("avatar"))),
-        ("Bannière", image_info(p.get("banner"))),
+        ("Banner", image_info(p.get("banner"))),
         ("Accent", hex_color(p.get("accent_color"))),
-        ("Thème", " → ".join(hex_color(x) for x in theme) if theme else dim("aucun")),
-        ("Déco", "oui" if p.get("avatar_decoration") else dim("non")),
-        ("Effet", "oui" if p.get("profile_effect_id") else dim("non")),
+        ("Theme", " → ".join(hex_color(x) for x in theme) if theme else dim("none")),
+        ("Deco", "yes" if p.get("avatar_decoration") else dim("no")),
+        ("Effect", "yes" if p.get("profile_effect_id") else dim("no")),
     ]
-    print(f"  {dim('sauvé le ' + fmt_date(p.get('saved_at')))}")
+    print(f"  {dim('saved ' + fmt_date(p.get('saved_at')))}")
     for label, value in rows:
         print(f"    {dim(label.ljust(9))} {value}")
 
@@ -363,7 +362,7 @@ def cmd_show(name):
 def cmd_list(numbered=False):
     files = all_presets()
     if not files:
-        print(f"  {dim('Aucun preset pour l’instant.')}")
+        print(f"  {dim('No presets yet.')}")
         return []
     names = []
     for i, f in enumerate(files, 1):
@@ -371,7 +370,7 @@ def cmd_list(numbered=False):
             p = json.loads(f.read_text(encoding="utf-8"))
             info = f"{(p.get('global_name') or '')[:18]:18} {dim(fmt_date(p.get('saved_at')))}"
         except ValueError:
-            info = red("fichier illisible")
+            info = red("unreadable file")
         prefix = f"{blurple(str(i).rjust(2))}. " if numbered else "  • "
         print(f"  {prefix}{bold(f.stem.ljust(18))} {info}")
         names.append(f.stem)
@@ -381,12 +380,12 @@ def cmd_list(numbered=False):
 def cmd_delete(name, assume_yes=False):
     f = preset_file(name)
     if not f.exists():
-        raise ApiError(f"Pas de preset « {name} ».")
+        raise ApiError(f"No preset named \"{name}\".")
     if not assume_yes and sys.stdin.isatty():
-        if not ask_yes(f"Supprimer « {f.stem} » pour de bon ?"):
+        if not ask_yes(f"Delete \"{f.stem}\" for good?"):
             raise Cancel()
     f.unlink()
-    ok(f"Preset {bold(f.stem)} supprimé.")
+    ok(f"Preset {bold(f.stem)} deleted.")
 
 
 def cmd_open():
@@ -398,9 +397,9 @@ def cmd_open():
             subprocess.run(["open", str(PRESETS_DIR)], check=True)
         else:
             subprocess.run(["xdg-open", str(PRESETS_DIR)], check=True)
-        ok("Dossier ouvert.")
+        ok("Folder opened.")
     except Exception:
-        warn(f"Impossible de l'ouvrir automatiquement : {PRESETS_DIR}")
+        warn(f"Couldn't open it automatically: {PRESETS_DIR}")
 
 
 # =============================================================== menu
@@ -409,7 +408,7 @@ def pick_preset(question):
     names = cmd_list(numbered=True)
     if not names:
         raise Cancel()
-    ans = input(f"\n  {question} (numéro ou nom, Entrée pour annuler) ").strip()
+    ans = input(f"\n  {question} (number or name, Enter to cancel) ").strip()
     if not ans:
         raise Cancel()
     if ans.isdigit() and 1 <= int(ans) <= len(names):
@@ -419,23 +418,23 @@ def pick_preset(question):
 
 def ask_name():
     while True:
-        name = input("  Nom du preset (Entrée pour annuler) : ").strip()
+        name = input("  Preset name (Enter to cancel): ").strip()
         if not name:
             raise Cancel()
         if clean_name(name):
             return clean_name(name)
-        err("Lettres, chiffres, espaces, _ ou - uniquement.")
+        err("Letters, digits, spaces, _ or - only.")
 
 
 def interactive():
     header()
     menu = [
-        ("1", "Sauvegarder mon profil actuel"),
-        ("2", "Appliquer un preset"),
-        ("3", "Voir un preset"),
-        ("4", "Supprimer un preset"),
-        ("5", "Ouvrir le dossier des presets"),
-        ("0", "Quitter"),
+        ("1", "Save my current profile"),
+        ("2", "Apply a preset"),
+        ("3", "View a preset"),
+        ("4", "Delete a preset"),
+        ("5", "Open the presets folder"),
+        ("0", "Quit"),
     ]
     while True:
         for key, label in menu:
@@ -445,30 +444,30 @@ def interactive():
         try:
             if choice == "1":
                 name = ask_name()
-                with_bio = ask_yes("Sauver aussi la bio ?")
+                with_bio = ask_yes("Save your bio too?")
                 cmd_save(name, with_bio)
             elif choice == "2":
-                name = pick_preset("Lequel appliquer ?")
+                name = pick_preset("Which one?")
                 cmd_show(name)
                 print()
-                change_avatar = ask_yes("Changer l'avatar ?", True)
-                change_banner = ask_yes("Changer la bannière ?", True)
-                if not ask_yes("On applique ?", True):
+                change_avatar = ask_yes("Change avatar?", True)
+                change_banner = ask_yes("Change banner?", True)
+                if not ask_yes("Apply it?", True):
                     raise Cancel()
                 cmd_apply(name, not change_avatar, not change_banner)
             elif choice == "3":
-                cmd_show(pick_preset("Lequel voir ?"))
+                cmd_show(pick_preset("Which one?"))
             elif choice == "4":
-                cmd_delete(pick_preset("Lequel supprimer ?"))
+                cmd_delete(pick_preset("Which one?"))
             elif choice == "5":
                 cmd_open()
             elif choice in ("0", "q", "quit", "exit"):
-                print(dim("  À plus !\n"))
+                print(dim("  Bye!\n"))
                 return
             else:
-                warn("Choix inconnu.")
+                warn("Unknown choice.")
         except Cancel:
-            print(dim("  Annulé."))
+            print(dim("  Cancelled."))
         except ApiError as e:
             err(str(e))
         print()
@@ -480,30 +479,30 @@ def main():
     global PRESETS_DIR
     ap = argparse.ArgumentParser(
         prog="discord_presets",
-        description="Sauvegarde et réapplique des presets de profil Discord. "
-                    "Sans commande : menu interactif.")
-    ap.add_argument("--dir", metavar="DOSSIER",
-                    help="dossier des presets (sinon $DISCORD_PRESETS_DIR, sinon ./presets)")
+        description="Save and apply Discord profile presets. "
+                    "No command: interactive menu.")
+    ap.add_argument("--dir", metavar="FOLDER",
+                    help="presets folder (default: $DISCORD_PRESETS_DIR, else ./presets)")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="cmd")
 
-    s = sub.add_parser("save", help="sauve ton profil actuel")
+    s = sub.add_parser("save", help="save your current profile")
     s.add_argument("name")
-    s.add_argument("--bio", action="store_true", help="sauve aussi la bio (non par défaut)")
-    s.add_argument("-y", "--yes", action="store_true", help="écrase sans demander")
+    s.add_argument("--bio", action="store_true", help="also save your bio (off by default)")
+    s.add_argument("-y", "--yes", action="store_true", help="overwrite without asking")
 
-    a = sub.add_parser("apply", help="applique un preset")
+    a = sub.add_parser("apply", help="apply a preset")
     a.add_argument("name")
-    a.add_argument("--no-avatar", action="store_true", help="ne touche pas à l'avatar")
-    a.add_argument("--no-banner", action="store_true", help="ne touche pas à la bannière")
+    a.add_argument("--no-avatar", action="store_true", help="leave your avatar as is")
+    a.add_argument("--no-banner", action="store_true", help="leave your banner as is")
 
-    sub.add_parser("list", help="liste les presets")
-    sh = sub.add_parser("show", help="détails d'un preset")
+    sub.add_parser("list", help="list presets")
+    sh = sub.add_parser("show", help="show a preset's details")
     sh.add_argument("name")
-    d = sub.add_parser("delete", help="supprime un preset")
+    d = sub.add_parser("delete", help="delete a preset")
     d.add_argument("name")
-    d.add_argument("-y", "--yes", action="store_true", help="supprime sans demander")
-    sub.add_parser("open", help="ouvre le dossier des presets")
+    d.add_argument("-y", "--yes", action="store_true", help="delete without asking")
+    sub.add_parser("open", help="open the presets folder")
 
     args = ap.parse_args()
     chosen = args.dir or os.environ.get("DISCORD_PRESETS_DIR")
@@ -529,12 +528,12 @@ def main():
         elif args.cmd == "open":
             cmd_open()
     except Cancel:
-        print(dim("  Annulé."))
+        print(dim("  Cancelled."))
     except ApiError as e:
         err(str(e))
         sys.exit(1)
     except (KeyboardInterrupt, EOFError):
-        print(dim("\n  À plus !"))
+        print(dim("\n  Bye!"))
 
 
 if __name__ == "__main__":

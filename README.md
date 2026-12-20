@@ -1,113 +1,114 @@
 # Discord Profile Presets
 
-Sauvegarde ton profil Discord (pseudo, avatar, bannière, pronoms, couleurs…) dans des **presets**, et repasse de l'un à l'autre en une commande.
+Save your Discord profile (display name, avatar, banner, pronouns, colors…) as **presets**, and switch between them with a single command.
 
-Le script parle directement à l'API Discord, donc il marche **avec n'importe quel client**, y compris le nouveau client Phoenix (Rust), où les client mods comme Vencord ou BetterDiscord ne peuvent pas tourner.
+The script talks directly to the Discord API, so it works **with any client**, including the new Rust-based Phoenix client, where client mods such as Vencord or BetterDiscord can't run.
 
 > [!WARNING]
-> **Ce script utilise ton compte via l'API, ce qui est contraire aux Conditions d'utilisation de Discord.** Ton compte peut être limité ou suspendu, même si c'est peu probable pour un usage occasionnel. Il passe aussi par des endpoints non documentés qui peuvent changer sans prévenir. Lis la section [Avertissement](#avertissement) avant de l'utiliser.
+> **This script drives your account through the API, which goes against Discord's Terms of Service.** Your account could be limited or suspended, although this is unlikely with occasional use. It also relies on undocumented endpoints that may change without notice. Read the [Disclaimer](#disclaimer) before using it.
 
-- Un seul fichier Python, **aucune dépendance** (Python 3.8+)
-- Menu interactif, ou commandes pour les scripts et raccourcis
-- **Un fichier `.json` par preset**, images comprises : facile à copier, renommer ou sauvegarder
-- Le token n'est **jamais enregistré** sur le disque
+- A single Python file, **no dependencies** (Python 3.8+)
+- An interactive menu, plus commands for scripts and shortcuts
+- **One `.json` file per preset**, images included: easy to copy, rename or back up
+- Your token is **never saved** to disk
 
 ```
   Discord Profile Presets v1.0.0
-  Dossier : C:\Users\toi\discord-profile-presets\presets
+  Folder: C:\Users\you\discord-profile-presets\presets
 
-  1  Sauvegarder mon profil actuel
-  2  Appliquer un preset
-  3  Voir un preset
-  4  Supprimer un preset
-  5  Ouvrir le dossier des presets
-  0  Quitter
+  1  Save my current profile
+  2  Apply a preset
+  3  View a preset
+  4  Delete a preset
+  5  Open the presets folder
+  0  Quit
 ```
 
 ## Installation
 
-1. Installe [Python 3.8+](https://www.python.org/downloads/). Sur Windows, coche « Add Python to PATH ».
-2. Télécharge `discord_presets.py` (bouton **Code → Download ZIP**, ou `git clone`).
-3. Lance-le :
+1. Install [Python 3.8+](https://www.python.org/downloads/). On Windows, tick "Add Python to PATH".
+2. Download `discord_presets.py` (**Code → Download ZIP**, or `git clone`).
+3. Run it:
 
 ```
 python discord_presets.py
 ```
 
-## Utilisation
+## Usage
 
-### Menu interactif
+### Interactive menu
 
-Lance le script sans argument et laisse-toi guider. Le token est demandé une fois par session.
+Run the script with no arguments and follow the prompts. You'll be asked for your token once per session.
 
-### Commandes
+### Commands
 
 ```
-python discord_presets.py save gaming            # sauve ton profil actuel
-python discord_presets.py save gaming --bio      # ... en incluant la bio
-python discord_presets.py apply gaming           # réapplique le preset
+python discord_presets.py save gaming            # save your current profile
+python discord_presets.py save gaming --bio      # ... including your bio
+python discord_presets.py apply gaming           # apply the preset
 python discord_presets.py apply gaming --no-avatar --no-banner
-python discord_presets.py list                   # liste les presets
-python discord_presets.py show gaming            # détails d'un preset
+python discord_presets.py list                   # list presets
+python discord_presets.py show gaming            # show a preset's details
 python discord_presets.py delete gaming
-python discord_presets.py open                   # ouvre le dossier des presets
+python discord_presets.py open                   # open the presets folder
 ```
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `save --bio` | Sauve aussi la bio. Par défaut elle n'est pas sauvée, et `apply` laisse alors ta bio actuelle intacte. |
-| `save -y` / `delete -y` | Pas de confirmation |
-| `apply --no-avatar` | Ne change pas l'avatar (pratique : Discord limite le nombre de changements d'avatar) |
-| `apply --no-banner` | Ne change pas la bannière |
-| `--dir DOSSIER` | Utilise un autre dossier de presets (à mettre avant la commande) |
+| `save --bio` | Also saves your bio. It's off by default, and `apply` then leaves your current bio untouched. |
+| `save -y` / `delete -y` | Skip the confirmation |
+| `apply --no-avatar` | Keeps your current avatar (handy, since Discord limits how often you can change it) |
+| `apply --no-banner` | Keeps your current banner |
+| `--dir FOLDER` | Uses another presets folder (put it before the command) |
 
-## Ce qui est sauvé
+## What gets saved
 
-| Élément | Sauvé | Remarque |
+| Item | Saved | Notes |
 |---|---|---|
-| Pseudo d'affichage | ✅ | |
-| Avatar | ✅ | PNG, ou GIF s'il est animé |
-| Bannière | ✅ | PNG ou GIF |
-| Pronoms | ✅ | |
-| Couleur d'accent, couleurs de thème | ✅ | Les couleurs de thème demandent Nitro |
-| Bio | ⚙️ | Seulement avec `--bio` |
-| Déco d'avatar, effet de profil | ⚠️ | Au mieux : seulement si tu les possèdes encore |
-| Profils de serveur | ❌ | Pas encore |
+| Display name | ✅ | |
+| Avatar | ✅ | PNG, or GIF if animated |
+| Banner | ✅ | PNG or GIF |
+| Pronouns | ✅ | |
+| Accent color, theme colors | ✅ | Theme colors require Nitro |
+| Bio | ⚙️ | Only with `--bio` |
+| Avatar decoration, profile effect | ⚠️ | Best effort: only if you still own them |
+| Server profiles | ❌ | Not yet |
 
-## Le token
+## Token
 
-Le script a besoin de ton token pour lire et modifier ton profil. Il te le demande à chaque session (la saisie est invisible) et ne l'écrit nulle part.
+The script needs your token to read and edit your profile. It asks for it each session (input is hidden) and never writes it anywhere.
 
-Pour le trouver :
+To find it:
 
-1. Ouvre [discord.com/app](https://discord.com/app) dans ton navigateur et connecte-toi.
-2. Appuie sur **F12**, puis va dans l'onglet **Réseau** (Network).
-3. Filtre sur `api`, clique sur une requête, et copie la valeur de l'en-tête **`Authorization`** dans les en-têtes de la requête.
+1. Open [discord.com/app](https://discord.com/app) in your browser and log in.
+2. Press **F12** and go to the **Network** tab.
+3. Filter on `api`, click any request, and copy the value of the **`Authorization`** request header.
 
-> ⚠️ **Ton token donne un accès complet à ton compte.** Ne le partage jamais, ne le colle dans aucun fichier du repo, et ne le donne à personne qui te le demande « pour t'aider ». Si tu penses qu'il a fuité, change ton mot de passe : ça le révoque.
+> [!CAUTION]
+> **Your token gives full access to your account.** Never share it, never put it in a file inside this repo, and never give it to anyone who asks for it "to help you". If you think it leaked, change your password: that revokes it.
 
-Pour ne pas avoir à le recoller, tu peux le mettre dans la variable d'environnement `DISCORD_TOKEN` de ta session.
+To avoid pasting it every time, you can set it in the `DISCORD_TOKEN` environment variable for your session.
 
-## Où sont les presets ?
+## Where are presets stored?
 
-Par défaut, dans un dossier `presets/` à côté du script. Pour en utiliser un autre :
+By default, in a `presets/` folder next to the script, wherever you run it from. To use another folder:
 
-- pour une seule commande : `python discord_presets.py --dir "D:\Discord\presets" list` ;
-- de façon permanente : avec la variable d'environnement `DISCORD_PRESETS_DIR`.
+- for one command: `python discord_presets.py --dir "D:\Discord\presets" list`;
+- permanently: with the `DISCORD_PRESETS_DIR` environment variable.
 
-Windows : `setx DISCORD_PRESETS_DIR "D:\Discord\presets"`
-macOS/Linux : `export DISCORD_PRESETS_DIR=~/Discord/presets` dans ton `.bashrc` ou `.zshrc`
+Windows: `setx DISCORD_PRESETS_DIR "D:\Discord\presets"`
+macOS/Linux: `export DISCORD_PRESETS_DIR=~/Discord/presets` in your `.bashrc` or `.zshrc`
 
-Astuce : un dossier dans OneDrive, Google Drive ou Dropbox te permet de retrouver tes presets sur tous tes PC.
+Tip: a folder inside OneDrive, Google Drive or Dropbox gives you your presets on all your computers.
 
-### Format d'un preset
+### Preset format
 
 ```json
 {
   "format": 1,
   "saved_at": "2026-12-20T19:40:00",
-  "global_name": "TonPseudo",
-  "pronouns": "il/lui",
+  "global_name": "YourName",
+  "pronouns": "he/him",
   "accent_color": 16711680,
   "theme_colors": [1234567, 7654321],
   "avatar": "data:image/gif;base64,R0lGODlh...",
@@ -115,27 +116,27 @@ Astuce : un dossier dans OneDrive, Google Drive ou Dropbox te permet de retrouve
 }
 ```
 
-- Les couleurs sont des entiers RVB, comme dans l'API Discord (`16711680` = `#FF0000`).
-- Les images sont stockées en base64 dans le fichier.
-- `null` signifie « rien » : appliquer un preset avec `"banner": null` retire ta bannière.
-- La clé `bio` n'apparaît que si le preset a été sauvé avec `--bio`.
+- Colors are RGB integers, as in the Discord API (`16711680` = `#FF0000`).
+- Images are stored as base64 inside the file.
+- `null` means "nothing": applying a preset with `"banner": null` removes your banner.
+- The `bio` key only appears if the preset was saved with `--bio`.
 
-## Problèmes courants
+## Troubleshooting
 
-- **« Token invalide ou expiré »** : récupère un nouveau token. Il change quand tu changes de mot de passe ou que tu te déconnectes partout.
-- **« Discord demande un captcha »** : Discord veut une vérification pour ce changement. Fais une modif à la main dans l'app, puis réessaie plus tard.
-- **Le script attend tout seul** : c'est une limite de débit de Discord. Il patiente puis reprend.
-- **Le profil ne change pas à l'écran** : rafraîchis Discord (Ctrl+R), ou attends quelques secondes.
+- **"Invalid or expired token"**: get a new token. It changes when you change your password or log out of all devices.
+- **"Discord wants a captcha"**: Discord wants a verification for this change. Make a change by hand in the app, then try again later.
+- **The script is waiting on its own**: that's Discord's rate limit. It waits, then carries on.
+- **The profile doesn't update on screen**: reload Discord (Ctrl+R), or wait a few seconds.
 
-## Avertissement
+## Disclaimer
 
-Ce projet n'est **ni affilié, ni approuvé, ni soutenu par Discord Inc.** « Discord » est une marque de Discord Inc., citée ici uniquement pour décrire ce que fait l'outil.
+This project is **not affiliated with, endorsed by or supported by Discord Inc.** "Discord" is a trademark of Discord Inc., mentioned here only to describe what the tool does.
 
-- **Conditions d'utilisation.** Utiliser un compte utilisateur à travers l'API, en dehors du client officiel, est interdit par les [Conditions d'utilisation de Discord](https://discord.com/terms) (c'est ce qu'on appelle un « self-bot »). Discord peut limiter, bloquer ou **suspendre définitivement** un compte qui le fait. Si ton compte compte beaucoup pour toi, ne prends pas le risque.
-- **API non officielle.** Les endpoints de profil utilisés ici ne sont pas documentés publiquement par Discord. Ils peuvent changer ou disparaître à tout moment, et le script cessera alors de marcher, en partie ou complètement. Avant de t'y fier, fais un `save` puis un `apply` du même preset pour vérifier que ton profil revient à l'identique.
-- **Usage raisonnable.** Le script ne fait rien de plus que ce que tu ferais à la main dans les paramètres, mais Discord surveille les changements répétés (limites de débit, captchas). Change de preset de temps en temps, jamais en boucle, et ne le lance pas sur plusieurs comptes.
-- **Aucune garantie.** Le logiciel est fourni « tel quel », sans garantie d'aucune sorte (voir la [licence MIT](LICENSE)). Tu l'utilises sous ta seule responsabilité. L'auteur n'est pas responsable de ce qui pourrait arriver à ton compte ou à tes données.
+- **Terms of Service.** Using a user account through the API, outside the official client, is forbidden by [Discord's Terms of Service](https://discord.com/terms) (this is known as "self-botting"). Discord may limit, lock or **permanently suspend** accounts that do it. If your account matters a lot to you, don't take the risk.
+- **Unofficial API.** The profile endpoints used here are not publicly documented by Discord. They can change or disappear at any time, and the script will then stop working, partly or entirely. Before relying on it, `save` a preset and `apply` it straight back to check that your profile comes back identical.
+- **Reasonable use.** The script does nothing more than what you'd do by hand in your settings, but Discord watches for repeated changes (rate limits, captchas). Switch presets now and then, never in a loop, and don't run it on several accounts.
+- **No warranty.** The software is provided "as is", without warranty of any kind (see the [MIT license](LICENSE)). You use it entirely at your own risk. The author is not responsible for anything that may happen to your account or your data.
 
-## Licence
+## License
 
 [MIT](LICENSE)
