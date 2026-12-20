@@ -1,0 +1,55 @@
+# Creates a GitHub release automatically when a version tag is pushed.
+#
+# To release:
+#   1. bump __version__ in discord_presets.py (e.g. "1.1.0") and commit
+#   2. git tag v1.1.0
+#   3. git push origin main --tags
+#
+# The workflow checks that the tag matches __version__, builds a clean zip
+# (script + README + LICENSE) and publishes the release with notes
+# generated from the commits since the previous tag.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches __version__
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VERSION=$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('discord_presets.py').read()).group(1))")
+          echo "tag: $TAG / __version__: $VERSION"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::Tag v$TAG doesn't match __version__ = \"$VERSION\" in discord_presets.py. Bump it, commit, and tag again."
+            exit 1
+          fi
+
+      - name: Check that the script compiles
+        run: python3 -m py_compile discord_presets.py
+
+      - name: Build zip
+        run: |
+          NAME="discord-profile-presets-${GITHUB_REF_NAME}"
+          mkdir -p "dist/$NAME"
+          cp discord_presets.py README.md LICENSE "dist/$NAME/"
+          cd dist && zip -r "$NAME.zip" "$NAME"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            "dist/discord-profile-presets-${GITHUB_REF_NAME}.zip"
