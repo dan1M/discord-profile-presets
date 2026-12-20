@@ -4,6 +4,9 @@ Sauvegarde ton profil Discord (pseudo, avatar, bannière, pronoms, couleurs…) 
 
 Le script parle directement à l'API Discord, donc il marche **avec n'importe quel client**, y compris le nouveau client Phoenix (Rust), où les client mods comme Vencord ou BetterDiscord ne peuvent pas tourner.
 
+> [!WARNING]
+> **Ce script utilise ton compte via l'API, ce qui est contraire aux Conditions d'utilisation de Discord.** Ton compte peut être limité ou suspendu, même si c'est peu probable pour un usage occasionnel. Il passe aussi par des endpoints non documentés qui peuvent changer sans prévenir. Lis la section [Avertissement](#avertissement) avant de l'utiliser.
+
 - Un seul fichier Python, **aucune dépendance** (Python 3.8+)
 - Menu interactif, ou commandes pour les scripts et raccourcis
 - **Un fichier `.json` par preset**, images comprises : facile à copier, renommer ou sauvegarder
@@ -126,7 +129,12 @@ Astuce : un dossier dans OneDrive, Google Drive ou Dropbox te permet de retrouve
 
 ## Avertissement
 
-Ce projet n'est **ni affilié ni approuvé par Discord**. Automatiser un compte utilisateur via l'API est contraire aux [Conditions d'utilisation de Discord](https://discord.com/terms) : tu utilises ce script à tes risques. Changer de preset de temps en temps, comme tu le ferais à la main, reste raisonnable. Ne l'utilise pas pour changer de profil en boucle.
+Ce projet n'est **ni affilié, ni approuvé, ni soutenu par Discord Inc.** « Discord » est une marque de Discord Inc., citée ici uniquement pour décrire ce que fait l'outil.
+
+- **Conditions d'utilisation.** Utiliser un compte utilisateur à travers l'API, en dehors du client officiel, est interdit par les [Conditions d'utilisation de Discord](https://discord.com/terms) (c'est ce qu'on appelle un « self-bot »). Discord peut limiter, bloquer ou **suspendre définitivement** un compte qui le fait. Si ton compte compte beaucoup pour toi, ne prends pas le risque.
+- **API non officielle.** Les endpoints de profil utilisés ici ne sont pas documentés publiquement par Discord. Ils peuvent changer ou disparaître à tout moment, et le script cessera alors de marcher, en partie ou complètement. Avant de t'y fier, fais un `save` puis un `apply` du même preset pour vérifier que ton profil revient à l'identique.
+- **Usage raisonnable.** Le script ne fait rien de plus que ce que tu ferais à la main dans les paramètres, mais Discord surveille les changements répétés (limites de débit, captchas). Change de preset de temps en temps, jamais en boucle, et ne le lance pas sur plusieurs comptes.
+- **Aucune garantie.** Le logiciel est fourni « tel quel », sans garantie d'aucune sorte (voir la [licence MIT](LICENSE)). Tu l'utilises sous ta seule responsabilité. L'auteur n'est pas responsable de ce qui pourrait arriver à ton compte ou à tes données.
 
 ## Licence
 
