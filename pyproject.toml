@@ -1,0 +1,36 @@
+# Lets the tool be installed as a `discord-presets` command:
+#   uv tool install git+https://github.com/dan1M/discord-profile-presets
+#   pipx install git+https://github.com/dan1M/discord-profile-presets
+# The version is read from __version__ in discord_presets.py.
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "discord-profile-presets"
+dynamic = ["version"]
+description = "Save your Discord profile as presets and switch between them, with any client."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["discord", "profile", "presets", "cli"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/dan1M/discord-profile-presets"
+
+[project.scripts]
+discord-presets = "discord_presets:main"
+
+[tool.hatch.version]
+path = "discord_presets.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["discord_presets.py"]

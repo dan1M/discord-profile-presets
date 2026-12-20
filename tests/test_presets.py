@@ -92,6 +92,15 @@ class PresetTests(unittest.TestCase):
         with self.assertRaises(dp.ApiError):
             dp.cmd_apply("nope")
 
+    def test_default_dir_next_to_script(self):
+        d = dp.default_presets_dir("/home/me/tools/discord_presets.py")
+        self.assertEqual(d.name, "presets")
+        self.assertEqual(d.parent.name, "tools")
+
+    def test_default_dir_when_installed(self):
+        d = dp.default_presets_dir("/x/lib/python3.12/site-packages/discord_presets.py")
+        self.assertEqual(d, Path.home() / "discord-presets")
+
     def test_delete(self):
         dp.cmd_save("old", assume_yes=True)
         dp.cmd_delete("old", assume_yes=True)

@@ -11,7 +11,7 @@ as presets, and switch between them with a single command.
 Works with any client (Phoenix included): the script talks directly to the
 Discord API. No dependencies, Python 3.8+.
 
-  python discord_presets.py                      interactive menu
+  discord-presets / python discord_presets.py    interactive menu
   python discord_presets.py save <name> [--bio]  save your current profile
   python discord_presets.py apply <name>         apply a preset
   python discord_presets.py list | show <name> | delete <name> | open
@@ -39,7 +39,25 @@ MIME = {"png": "image/png", "gif": "image/gif", "jpg": "image/jpeg",
         "jpeg": "image/jpeg", "webp": "image/webp"}
 FORMAT_VERSION = 1
 
-PRESETS_DIR = Path(__file__).resolve().with_name("presets")
+
+
+def default_presets_dir(script=None):
+    """Where presets go when neither --dir nor $DISCORD_PRESETS_DIR is set.
+
+    - run from a downloaded copy: a `presets/` folder next to the script
+    - installed as a command (uv tool / pipx): ~/discord-presets, since the script
+      itself then lives hidden inside Python's files
+    - frozen executable (future .exe builds): next to the executable
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().with_name("presets")
+    script = Path(script or __file__).resolve()
+    if any(part in ("site-packages", "dist-packages") for part in script.parts):
+        return Path.home() / "discord-presets"
+    return script.with_name("presets")
+
+
+PRESETS_DIR = default_presets_dir()
 _token = None
 
 
@@ -492,7 +510,7 @@ def main():
         description="Save and apply Discord profile presets. "
                     "No command: interactive menu.")
     ap.add_argument("--dir", metavar="FOLDER",
-                    help="presets folder (default: $DISCORD_PRESETS_DIR, else ./presets)")
+                    help="presets folder (default: $DISCORD_PRESETS_DIR, else see README)")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="cmd")
 
