@@ -6,7 +6,11 @@ name: Tests
 on:
   push:
     branches: [main]
-  pull_request:
+  pull_request:  # (never pull_request_target: PR code must not get write access or secrets)
+
+# Read-only token: these jobs only run code, they never write to the repo.
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -24,6 +28,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -40,12 +46,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: install.sh
         if: runner.os != 'Windows'
         run: |
           DPP_SOURCE="$PWD" sh install.sh
           "$HOME/.local/bin/discord-presets" --version
           "$HOME/.local/bin/discord-presets" list
+          grep -l "discord-presets: Tab completion" "$HOME/.bashrc" "$HOME/.zshrc" 2>/dev/null | grep -q .
       - name: install.ps1
         if: runner.os == 'Windows'
         shell: pwsh
@@ -54,3 +63,4 @@ jobs:
           ./install.ps1
           & "$env:USERPROFILE\.local\bin\discord-presets.exe" --version
           & "$env:USERPROFILE\.local\bin\discord-presets.exe" list
+          if (-not (Test-Path "$env:APPDATA\discord-presets\completion.ps1")) { throw "no completion script" }

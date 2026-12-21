@@ -6,6 +6,7 @@
 # Installs uv (https://docs.astral.sh/uv/) if needed, then installs the
 # `discord-presets` command with it. uv also fetches Python if you don't have it.
 # Re-run it to update.
+# Also turns on Tab completion for bash and zsh (set DPP_NO_COMPLETION=1 to skip).
 set -eu
 
 REPO="dan1M/discord-profile-presets"
@@ -42,8 +43,47 @@ fi
 "$UV" tool install --force --quiet "$SOURCE"
 "$UV" tool update-shell >/dev/null 2>&1 || true
 
+# --- Tab completion -------------------------------------------------------------
+# The scripts go to files (refreshed on every run); the shell's rc file only loads
+# them if they're there, so a new terminal doesn't have to start Python.
+MARKER="# discord-presets: Tab completion (added by its installer)"
+if [ "$(uname -s)" = "Darwin" ]; then
+  COMP_DIR="$HOME/Library/Application Support/discord-presets"
+else
+  COMP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/discord-presets"
+fi
+
+enable_completion() {  # $1 = shell, $2 = its rc file
+  comp_file="$COMP_DIR/completion.$1"
+  "$BIN/discord-presets" completion "$1" > "$comp_file" || return 1
+  if [ -f "$2" ] && grep -qF "$MARKER" "$2"; then
+    say "Tab completion: on for $1."
+    return 0
+  fi
+  printf '\n%s\n[ -f "%s" ] && . "%s"\n' "$MARKER" "$comp_file" "$comp_file" >> "$2"
+  say "Tab completion: turned on for $1, in $2"
+}
+
+if [ -n "${DPP_NO_COMPLETION:-}" ]; then
+  say "Tab completion: skipped (DPP_NO_COMPLETION is set)."
+else
+  BIN="$("$UV" tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
+  mkdir -p "$COMP_DIR"
+  done_any=""
+  case "${SHELL:-}" in *zsh) want_zsh=1 ;; *) want_zsh="" ;; esac
+  case "${SHELL:-}" in *bash) want_bash=1 ;; *) want_bash="" ;; esac
+  if [ -n "$want_zsh" ] || [ -f "$HOME/.zshrc" ]; then
+    enable_completion zsh "$HOME/.zshrc" && done_any=1
+  fi
+  if [ -n "$want_bash" ] || [ -f "$HOME/.bashrc" ]; then
+    enable_completion bash "$HOME/.bashrc" && done_any=1
+  fi
+  [ -n "$done_any" ] || say "Tab completion: no bash or zsh found, see \"Tab completion\" in README.md."
+fi
+
 say ""
 say "Done! Open a new terminal and run:  discord-presets"
 say "Your presets will be stored in:     ~/discord-presets"
 say "To update, run the install command again."
 say "To uninstall:  uv tool uninstall discord-profile-presets"
+say "  (and remove the 2 discord-presets lines from your ~/.bashrc / ~/.zshrc)"

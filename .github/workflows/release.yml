@@ -16,6 +16,7 @@ on:
     tags:
       - "v*"
 
+# Write access only to publish the release; only runs on a tag pushed by a maintainer.
 permissions:
   contents: write
 
@@ -24,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # gh below uses GH_TOKEN, git doesn't need it
 
       - name: Check that the tag matches __version__
         run: |

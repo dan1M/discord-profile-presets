@@ -9,7 +9,7 @@ The script talks directly to the Discord API, so it works **with any client**, i
 
 - A single Python file, **no dependencies** (Python 3.8+, or just [uv](https://docs.astral.sh/uv/))
 - An interactive menu, plus commands for scripts and shortcuts
-- **One `.json` file per preset**, images included: easy to copy, rename or back up
+- **One folder per preset**, with your avatar and banner as real image files: easy to copy, back up, or upload by hand
 - Your token is **never saved** to disk
 
 ```
@@ -21,6 +21,7 @@ The script talks directly to the Discord API, so it works **with any client**, i
   3  View a preset
   4  Delete a preset
   5  Open the presets folder
+  6  Change the presets folder
   0  Quit
 ```
 
@@ -81,26 +82,34 @@ To update, download the new release and replace `discord_presets.py`. Your `pres
 
 Run the script with no arguments and follow the prompts. You'll be asked for your token once per session.
 
+Menu choices and yes/no questions take a single key, no Enter needed. **Esc** goes back to the menu from any question, and quits from the menu itself.
+
 ### Commands
 
 ```
 python discord_presets.py save gaming            # save your current profile
-python discord_presets.py save gaming --bio      # ... including your bio
+python discord_presets.py save gaming --no-bio   # ... without your bio
+python discord_presets.py save gaming --no-status  # ... without your custom status
 python discord_presets.py apply gaming           # apply the preset
 python discord_presets.py apply gaming --no-avatar --no-banner
 python discord_presets.py list                   # list presets
 python discord_presets.py show gaming            # show a preset's details
 python discord_presets.py delete gaming
 python discord_presets.py open                   # open the presets folder
+python discord_presets.py save                   # no name: asks for it (and bio / status)
+python discord_presets.py apply                  # no name: pick a preset from the list
+python discord_presets.py folder "D:\Discord\presets"   # use another folder from now on
 ```
 
 | Option | Effect |
 |---|---|
-| `save --bio` | Also saves your bio. It's off by default, and `apply` then leaves your current bio untouched. |
-| `save -y` / `delete -y` | Skip the confirmation |
+| `save --no-bio` | Doesn't save your bio: `apply` then leaves your current bio untouched. |
+| `save --no-status` | Doesn't save your custom status: `apply` then leaves it untouched. |
+| `save -y` / `delete -y` | Skip the confirmation. Without it, overwriting or deleting always asks first; in a script with no answer piped in, the answer is no |
 | `apply --no-avatar` | Keeps your current avatar (handy, since Discord limits how often you can change it) |
 | `apply --no-banner` | Keeps your current banner |
-| `--dir FOLDER` | Uses another presets folder (put it before the command) |
+| `folder [PATH]` | Shows the presets folder, or changes it for every later run (`folder --reset` goes back to the default) |
+| `--dir FOLDER` | Uses another presets folder for this command only (put it before the command) |
 
 ## What gets saved
 
@@ -111,9 +120,25 @@ python discord_presets.py open                   # open the presets folder
 | Banner | ✅ | PNG or GIF |
 | Pronouns | ✅ | |
 | Accent color, theme colors | ✅ | Theme colors require Nitro |
-| Bio | ⚙️ | Only with `--bio` |
-| Avatar decoration, profile effect | ⚠️ | Best effort: only if you still own them |
+| Bio | ✅ | Unless saved with `--no-bio` |
+| Custom status (text + emoji) | ✅ | Unless saved with `--no-status`. Applied without an expiry date; a server emoji needs Nitro |
+| Avatar decoration, profile effect, profile frame, nameplate | ⚠️ | Best effort: only if you still own them |
+| Display name style, server tag, typing indicator, badges | 📦 | Kept in the preset as a record, not applied |
 | Server profiles | ❌ | Not yet |
+
+### Tab completion
+
+With the quick install, Tab completes commands, options and your preset names (`discord-presets apply b` + Tab → `backup`): the installer turns it on in your PowerShell profile, or in `~/.bashrc` / `~/.zshrc`, and says where. Open a new terminal for it to work. To install without it, set `DPP_NO_COMPLETION=1` first; to remove it, delete the 2 `discord-presets` lines it added.
+
+To turn it on by hand (or if the installer couldn't), add one line to your shell's startup file:
+
+| Shell | File | Line |
+|---|---|---|
+| PowerShell | `$PROFILE` (`notepad $PROFILE`) | `discord-presets completion powershell \| Out-String \| Invoke-Expression` |
+| bash | `~/.bashrc` | `eval "$(discord-presets completion bash)"` |
+| zsh | `~/.zshrc` | `eval "$(discord-presets completion zsh)"` |
+
+On Windows, if PowerShell says running scripts is disabled, your profile can't run at all: that's the execution policy, `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` allows it for your account (your call). Completion only exists for the installed `discord-presets` command, not `python discord_presets.py`.
 
 ## Token
 
@@ -130,6 +155,10 @@ To find it:
 
 To avoid pasting it every time, you can set it in the `DISCORD_TOKEN` environment variable for your session.
 
+Where it goes: the tool only ever contacts `discord.com` and `cdn.discordapp.com`, at addresses written in the code (never one read from a preset or a file), and the token is only sent to the Discord API, never to the image server, never across a redirect.
+
+**Presets from someone else** are safe to look at and apply: the tool reads only the files of the preset folder (a picture name like `../something` or a link to another place is refused), and text that would mess with your terminal is filtered out. Applying one still changes your profile to theirs, of course.
+
 ## Where are presets stored?
 
 By default:
@@ -139,40 +168,53 @@ By default:
 
 To use another folder:
 
+- from now on: `python discord_presets.py folder "D:\Discord\presets"` (or option 6 in the menu). It's remembered for every later run; `folder` alone shows the current one, `folder --reset` goes back to the default. Existing presets aren't moved: copy them over yourself.
 - for one command: `python discord_presets.py --dir "D:\Discord\presets" list`;
-- permanently: with the `DISCORD_PRESETS_DIR` environment variable.
+- or with the `DISCORD_PRESETS_DIR` environment variable, e.g. `setx DISCORD_PRESETS_DIR "D:\Discord\presets"` on Windows, `export DISCORD_PRESETS_DIR=~/Discord/presets` in your `.bashrc` or `.zshrc` on macOS/Linux.
 
-Windows: `setx DISCORD_PRESETS_DIR "D:\Discord\presets"`
-macOS/Linux: `export DISCORD_PRESETS_DIR=~/Discord/presets` in your `.bashrc` or `.zshrc`
+If several are set, `--dir` wins, then `DISCORD_PRESETS_DIR`, then the saved folder. The saved folder lives in a small settings file (`%APPDATA%\discord-presets\config.json` on Windows, `~/Library/Application Support/discord-presets/config.json` on macOS, `~/.config/discord-presets/config.json` on Linux) that holds nothing else: never your token.
 
 Tip: a folder inside OneDrive, Google Drive or Dropbox gives you your presets on all your computers.
 
 ### Preset format
 
+Each preset is a folder:
+
+```
+gaming/
+  preset.json   your profile
+  raw.json      everything else Discord returned about your profile's look
+  avatar.gif    your avatar, as saved
+  banner.png    your banner, as saved
+```
+
 ```json
 {
-  "format": 1,
+  "format": 2,
   "saved_at": "2026-12-20T19:40:00",
   "global_name": "YourName",
   "pronouns": "he/him",
   "accent_color": 16711680,
   "theme_colors": [1234567, 7654321],
-  "avatar": "data:image/gif;base64,R0lGODlh...",
-  "banner": "data:image/png;base64,iVBORw0..."
+  "avatar": "avatar.gif",
+  "banner": "banner.png"
 }
 ```
 
 - Colors are RGB integers, as in the Discord API (`16711680` = `#FF0000`).
-- Images are stored as base64 inside the file.
+- `avatar` / `banner` name an image file in the folder. To use another picture, drop it in the folder and change the name (PNG, GIF, JPG or WEBP). If a named file is missing, `apply` stops instead of removing your picture.
+- Presets from older versions (a single `<name>.json` with the images inside) are moved to a folder automatically the first time the tool sees them; the old file is only removed once the folder reads back the same.
 - `null` means "nothing": applying a preset with `"banner": null` removes your banner.
-- The `bio` key only appears if the preset was saved with `--bio`.
+- The `bio` key is missing if the preset was saved with `--no-bio`, and `custom_status` if saved with `--no-status`.
+- `raw.json` keeps the customization fields exactly as Discord returned them (nameplate, display name style, server tag, badges...), so nothing about the look of your profile is lost even when the tool can't apply it yet. The nameplate, profile effect and frame are applied from it, and it's how `apply` sees that your avatar and banner are already the right ones. It never contains your token, e-mail, phone or other account details, and no bio when saved with `--no-bio`.
 
 ## Troubleshooting
 
 - **"SSL certificate check failed"**: your Python can't verify HTTPS certificates. On macOS, run **Install Certificates.command** (Applications → Python 3.x), or use uv.
 - **The token prompt shows what you type, or doesn't accept pasting** (Git Bash / mintty on Windows): use Windows Terminal, PowerShell or cmd instead, or set the `DISCORD_TOKEN` environment variable.
 - **"Invalid or expired token"**: get a new token. It changes when you change your password or log out of all devices.
-- **"Discord wants a captcha"**: Discord wants a verification for this change. Make a change by hand in the app, then try again later.
+- **"Discord hasn't finished processing it"** (on `save`): you changed your avatar or banner a moment ago, and Discord's image server doesn't have it in full size yet. Try again in a few minutes. Images are always saved at full size.
+- **"Discord wants a captcha"**: Discord wants a verification for this change, usually a new display name or avatar. `apply` still applies everything else, then shows your profile item by item (✓ changed, = already right, ✗ to change by hand, with the value to set): make that change by hand in the Discord app (the captcha shows up there), or try again later. Only what differs from your current profile is sent, so items that are already right never trigger one. Use `--no-avatar` when the avatar doesn't change.
 - **The script is waiting on its own**: that's Discord's rate limit. It waits, then carries on.
 - **The profile doesn't update on screen**: reload Discord (Ctrl+R), or wait a few seconds.
 

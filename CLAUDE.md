@@ -5,7 +5,7 @@ Context for Claude Code working on this repo.
 ## What this is
 
 Discord Profile Presets: a CLI that saves a Discord user's profile (display name,
-avatar, banner, pronouns, colors, optional bio) into preset files and re-applies
+avatar, banner, pronouns, colors, bio unless `--no-bio`) into preset files and re-applies
 them through the Discord HTTP API with the user's own token.
 
 It exists because Discord's new Rust/GPUI "Phoenix" client can't run JS client mods
@@ -19,6 +19,13 @@ to the API directly works with any client.
   Python 3.8+ on Windows, macOS and Linux. Keep the PEP 723 `# /// script` header
   at the top (lets `uv run` work) with `dependencies = []`.
 - **All user-facing text is in English** (CLI messages, README, comments).
+- **The token only goes to the Discord API.** `request()` refuses any URL not built
+  from `API` / `CDN`, refuses a token on anything but `API`, and `_SafeRedirect`
+  refuses redirects off Discord hosts and drops `Authorization` on a host change.
+  Never build a request URL from preset, config or response *text* (ids from
+  `/users/@me` in the path are fine). Preset files are untrusted input: picture names
+  go through `_image_path()` (plain file name, in the folder, image extension, no link
+  out), text through `_no_controls()`; malformed files are `ApiError`s, never crashes.
 - **Never write the token to disk**, never log or print it, never add a
   "remember my token" option that stores it in a file. Only the `DISCORD_TOKEN`
   env var or the hidden `getpass` prompt.
@@ -49,36 +56,83 @@ README.md, LICENSE (MIT), .gitignore
   the cached token), captcha detection, and Discord's nested error messages.
   Raises `ApiError`. Tests replace this function with a fake.
 - `get_token()`: asks once per session, caches in `_token`.
-- `cmd_save / cmd_apply / cmd_show / cmd_list / cmd_delete / cmd_open`: one function
+- `cmd_save / cmd_apply / cmd_show / cmd_list / cmd_delete / cmd_open / cmd_folder`: one function
   per command, shared by the CLI and the interactive menu.
-- `interactive()`: the numbered menu shown when run with no arguments.
+- `cmd_apply()` reads the current profile first, sends only what differs (images: same
+  Discord hash in `raw` as now = same image, see `_same_image()`; each upload gets a new
+  hash, so `_remember_new_hashes()` writes it back into the preset), and ends with
+  `print_apply_summary()`: per item, changed / already right / left as is / to change by hand.
+- `interactive()`: the numbered menu shown when run with no arguments. Input goes through
+  `read_key()` (one key, no Enter) / `read_line()` / `ask_yes()`, built on `_getch()`
+  (`msvcrt` on Windows, `termios` raw mode elsewhere); Esc raises `Cancel` (= back).
+  Not a terminal (`keys_ok()` false): plain `input()` lines. `flow_save` / `flow_apply`
+  are the guided versions, shared by the menu and name-less `save` / `apply`.
+- Tab completion: `completion <shell>` prints a script (`COMPLETION_SCRIPTS`, PowerShell /
+  bash / zsh); on Tab it calls the hidden `__complete <shell> _word...` (each word prefixed
+  with `_`: Windows PowerShell 5 drops empty arguments), answered by `complete()` from the
+  argparse tree (`build_parser()`) + `preset_names()` (read-only, converts nothing). Must never
+  print an error. Script output is written as bytes (`\n` only: zsh rejects `\r`). The
+  installers write the script to a file in the config dir and add a 2-line, marker-guarded
+  loader to the shell profile (skipped with `DPP_NO_COMPLETION`, or when PowerShell's
+  execution policy can't run a profile).
 - `Cancel`: raised when the user backs out; caught by the menu and `main()`.
 - Output helpers `step / ok / warn / err` + color lambdas; colors are off when
   `NO_COLOR` is set or stdout isn't a TTY.
 
 ## Preset format
 
-One JSON file per preset: `<presets dir>/<name>.json`, `"format": 1`.
-Images are embedded as data URIs (`data:image/png|gif;base64,...`), which is also
-the format the API expects on PATCH. Colors are RGB ints (API format).
-`null` means "remove this item" on apply. The `bio` key exists only if saved with
-`--bio`; if absent, apply must not touch the user's bio.
+One folder per preset, `"format": 2`: `<presets dir>/<name>/preset.json` + `raw.json`
+(the `raw` block) + `avatar.<ext>` / `banner.<ext>` (`preset.json` names the file).
+In memory a preset is still one dict with `raw` inside and images as data URIs
+(`data:image/png|gif;base64,...`, what the API expects on PATCH): only
+`read_preset()` / `write_preset()` know the layout. A named image file that's missing
+is an error, never "remove it". Format 1 (a single `<name>.json`, images inside) is
+converted by `_convert_legacy()` from `preset_file()` / `all_presets()`, old file
+deleted only after the folder reads back identical. `delete` removes only the tool's
+own files. Colors are RGB ints (API format).
+`null` means "remove this item" on apply. The `bio` key is absent if saved with
+`--no-bio`; if absent, apply must not touch the user's bio.
+`raw` (`raw_profile()`): customization fields copied as-is, filtered by the
+`RAW_USER_KEYS` allow list (never copy the whole `/users/@me` response: it holds the
+e-mail, phone, and a PATCH response even holds the token). Apply only reads the
+nameplate from it; presets without `raw` (older ones) leave the nameplate alone.
+`custom_status`: `{text, emoji_id, emoji_name}` or `null` (no status); absent if saved
+with `--no-status`, and then apply must not touch the status.
 
 If you change the format in a way old files can't be read, bump `FORMAT_VERSION`
 and keep reading the old format.
 
-Presets dir: `--dir` > `$DISCORD_PRESETS_DIR` > `default_presets_dir()`, which gives
+Presets dir (`resolve_presets_dir()`): `--dir` > `$DISCORD_PRESETS_DIR` > saved
+setting (`folder <path>` writes `presets_dir` to `CONFIG_FILE`: `%APPDATA%`, `~/Library/Application Support`
+or `$XDG_CONFIG_HOME`/`~/.config`, then `discord-presets/config.json`; never put the token there) >
+`default_presets_dir()`, which gives
 `presets/` next to the script for a portable copy, `~/discord-presets` when installed
 (script inside site-packages), and next to the executable when frozen.
 
 ## Discord API notes (undocumented, may change)
 
 - `GET /users/@me`, `GET /users/{id}/profile`: read.
-- `PATCH /users/@me`: `global_name`, `avatar`, `avatar_decoration_id` / `_sku_id`.
+- `PATCH /users/@me`: `global_name`, `avatar`, `avatar_decoration_id` / `_sku_id`,
+  `nameplate_sku_id` (read back from `collectibles.nameplate.sku_id`).
 - `PATCH /users/@me/profile`: `bio`, `pronouns`, `accent_color`, `theme_colors`,
-  `banner`, `profile_effect_id`.
-- Avatar decoration and profile effect are best effort: failures only warn.
-- Avatar changes are rate limited and can trigger a captcha; never loop.
+  `banner`, and the profile effect as `collectibles_sku_ids: [sku, ...]` (the whole
+  `user_profile.collectibles` list, `type` 1 = effect, other types = profile frame...:
+  apply sends the list saved in `raw`, or for older presets the current list with the
+  effect swapped). Frames going through this list is inferred from the UI, not verified.
+  `profile_effect_id` is accepted but ignored. Read back from
+  `user_profile.profile_effect.sku_id` (no `id` key); see `effect_id()` / `preset_effect()`.
+  The preset still stores it as `profile_effect_id`.
+- Custom status: `GET`/`PATCH /users/@me/settings-proto/1`, body `{"settings": base64 protobuf}`.
+  Settings field 11 = status block; its field 2 = custom status {1 text, 2 emoji_id fixed64,
+  3 emoji_name, 4 expires_at_ms, 5 created_at_ms}. Like the official client, apply sends the
+  whole status block back (presence etc. kept) with only field 2 replaced. Hand-written
+  protobuf codec (`pb_decode`/`pb_encode`), no dependency.
+- Avatar decoration, nameplate, profile effect and custom status are best effort: failures only warn.
+- Avatar and display name changes are rate limited and can trigger a captcha; never loop,
+  never try to solve or bypass it. `CaptchaError` / `AuthError` subclass `ApiError`: apply
+  skips a captcha'd step and goes on (then exits 1 listing what was skipped), but stops at
+  once on `AuthError`. Display name, decoration and nameplate are only sent when they differ from
+  `GET /users/@me` (any PATCH there can ask for a captcha, even a no-op one).
 - Images: `cdn.discordapp.com/{avatars|banners}/{id}/{hash}.{png|gif}?size=4096`
   (`a_` hash prefix = animated).
 

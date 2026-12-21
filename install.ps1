@@ -5,6 +5,7 @@
 # Installs uv (https://docs.astral.sh/uv/) if needed, then installs the
 # `discord-presets` command with it. uv also fetches Python if you don't have it.
 # Re-run it to update.
+# Also turns on Tab completion in your PowerShell profile (set DPP_NO_COMPLETION=1 to skip).
 
 $ErrorActionPreference = "Stop"
 
@@ -41,8 +42,65 @@ if (-not $uv) {
 if ($LASTEXITCODE -ne 0) { Say "Installation failed (see the error above)."; exit 1 }
 & $uv tool update-shell *> $null
 
+# --- Tab completion -------------------------------------------------------------
+# The script goes to a file (refreshed on every run); the profile only loads that
+# file if it's there, so a new terminal doesn't have to start Python.
+$Marker = "# discord-presets: Tab completion (added by its installer)"
+$CompDir = Join-Path $env:APPDATA "discord-presets"
+$CompFile = Join-Path $CompDir "completion.ps1"
+
+function Get-ProfileInfo($exe) {
+    # The profile path and the execution policy that applies to it, for one PowerShell
+    # (Windows PowerShell and PowerShell 7 each have their own).
+    $out = & $exe -NoProfile -Command '$PROFILE; (Get-ExecutionPolicy -List | Where-Object { $_.Scope -ne "Process" -and $_.ExecutionPolicy -ne "Undefined" } | Select-Object -First 1).ExecutionPolicy'
+    $out = @($out)
+    $policy = if ($out.Count -gt 1 -and $out[1]) { "$($out[1])" } elseif ($exe -eq "pwsh") { "RemoteSigned" } else { "Restricted" }
+    return @{ Path = "$($out[0])"; Policy = $policy }
+}
+
+function Enable-Completion($exe, $label) {
+    $info = Get-ProfileInfo $exe
+    if (-not $info.Path) { return }
+    if ($info.Policy -in @("Restricted", "AllSigned")) {
+        Say "Tab completion: not turned on for $label, its profile can't run ($($info.Policy) execution policy)."
+        Say "  To turn it on yourself, see `"Tab completion`" in README.md."
+        return
+    }
+    if ((Test-Path $info.Path) -and (Select-String -Path $info.Path -SimpleMatch $Marker -Quiet)) {
+        Say "Tab completion: on in $label."
+        return
+    }
+    $enc = "Ascii"  # the lines are plain ASCII: append them in the file's own encoding
+    if (Test-Path $info.Path) {
+        $head = [IO.File]::ReadAllBytes($info.Path) | Select-Object -First 2
+        if ($head.Count -eq 2 -and $head[0] -eq 0xFF -and $head[1] -eq 0xFE) { $enc = "Unicode" }
+        if ($head.Count -eq 2 -and $head[0] -eq 0xFE -and $head[1] -eq 0xFF) { $enc = "BigEndianUnicode" }
+    } else {
+        New-Item -ItemType File -Path $info.Path -Force | Out-Null
+    }
+    $lines = @("", $Marker, "if (Test-Path `"`$env:APPDATA\discord-presets\completion.ps1`") { . `"`$env:APPDATA\discord-presets\completion.ps1`" }")
+    Add-Content -Path $info.Path -Value $lines -Encoding $enc
+    Say "Tab completion: turned on for $label, in $($info.Path)"
+}
+
+if ($env:DPP_NO_COMPLETION) {
+    Say "Tab completion: skipped (DPP_NO_COMPLETION is set)."
+} else {
+    try {
+        $bin = (& $uv tool dir --bin | Select-Object -First 1)
+        New-Item -ItemType Directory -Path $CompDir -Force | Out-Null
+        $script = (& (Join-Path $bin "discord-presets.exe") completion powershell) -join "`n"
+        [IO.File]::WriteAllText($CompFile, $script + "`n")
+        Enable-Completion "powershell" "Windows PowerShell"
+        if (Get-Command pwsh -ErrorAction SilentlyContinue) { Enable-Completion "pwsh" "PowerShell 7" }
+    } catch {
+        Say "Tab completion: couldn't turn it on ($($_.Exception.Message)). The command itself works."
+    }
+}
+
 Say ""
 Say "Done! Open a new terminal and run:  discord-presets"
 Say "Your presets will be stored in:     $env:USERPROFILE\discord-presets"
 Say "To update, run the install command again."
 Say "To uninstall:  uv tool uninstall discord-profile-presets"
+Say "  (and remove the 2 discord-presets lines from your PowerShell profile)"
