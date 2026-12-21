@@ -746,7 +746,9 @@ class PresetTests(unittest.TestCase):
                            encoding="utf-8")
         dp.save_config({"presets_dir": "x"})
         (dp.CONFIG_FILE.parent / "completion.ps1").write_text("x", encoding="utf-8")
+        home = Path(tempfile.mkdtemp())  # never the real home: uninstall cleans ~/.config there
         with mock.patch.object(dp, "shell_profiles", return_value=[profile]), \
+                mock.patch.object(dp.Path, "home", return_value=home), \
                 mock.patch.object(dp, "install_kind", return_value=kind), \
                 mock.patch.object(dp, "_find_uv", return_value="/bin/uv"), \
                 mock.patch.object(dp.os, "name", os_name), \
@@ -792,6 +794,30 @@ class PresetTests(unittest.TestCase):
         script = popen.call_args[0][0][-1]
         self.assertIn(f"Wait-Process -Id {os.getpid()}", script)
         self.assertIn("'uninstall' 'discord-profile-presets'", script)
+
+    def test_shell_profiles_include_git_bash_files_on_windows(self):
+        home = Path(tempfile.mkdtemp())
+        (home / ".zshrc").write_text("x", encoding="utf-8")
+        with mock.patch.object(dp.Path, "home", return_value=home), \
+                mock.patch.object(dp.os, "name", "nt"), \
+                mock.patch.object(dp.shutil, "which", return_value=None):  # no PowerShell
+            self.assertEqual(dp.shell_profiles(), [home / ".zshrc"])
+
+    def test_uninstall_on_windows_also_cleans_git_bash_settings(self):
+        stray = Path(tempfile.mkdtemp())
+        legacy = stray / ".config" / "discord-presets"
+        legacy.mkdir(parents=True)
+        (legacy / "completion.zsh").write_text("x", encoding="utf-8")
+        (legacy / "mine.txt").write_text("x", encoding="utf-8")
+        with mock.patch.object(dp, "shell_profiles", return_value=[]), \
+                mock.patch.object(dp.Path, "home", return_value=stray), \
+                mock.patch.object(dp, "install_kind", return_value="uv"), \
+                mock.patch.object(dp, "_find_uv", return_value="uv"), \
+                mock.patch.object(dp.os, "name", "nt"), \
+                mock.patch.object(dp, "ask_yes", return_value=True), \
+                mock.patch.object(dp.subprocess, "Popen"), redirect_stdout(io.StringIO()):
+            dp.cmd_uninstall()
+        self.assertEqual([x.name for x in legacy.iterdir()], ["mine.txt"])
 
     def test_uninstall_portable_copy_says_delete_the_file(self):
         _, _, run, popen, out = self.uninstall([True], kind="portable", os_name=os.name)

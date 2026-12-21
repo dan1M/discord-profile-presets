@@ -71,11 +71,17 @@ fi
 # The scripts go to files (refreshed on every run); the shell's rc file only loads
 # them if they're there, so a new terminal doesn't have to start Python.
 MARKER="# discord-presets: Tab completion (added by its installer)"
-if [ "$(uname -s)" = "Darwin" ]; then
-  COMP_DIR="$HOME/Library/Application Support/discord-presets"
-else
-  COMP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/discord-presets"
-fi
+# The tool's own settings folder, so `discord-presets uninstall` finds them.
+case "$(uname -s)" in
+  Darwin) COMP_DIR="$HOME/Library/Application Support/discord-presets" ;;
+  MINGW*|MSYS*|CYGWIN*)  # Git Bash on Windows: %APPDATA%, as a /c/... path
+    if [ -n "${APPDATA:-}" ] && command -v cygpath >/dev/null 2>&1; then
+      COMP_DIR="$(cygpath -u "$APPDATA")/discord-presets"
+    else
+      COMP_DIR="$HOME/.config/discord-presets"
+    fi ;;
+  *) COMP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/discord-presets" ;;
+esac
 
 enable_completion() {  # $1 = shell, $2 = its rc file
   comp_file="$COMP_DIR/completion.$1"
@@ -94,8 +100,14 @@ else
   BIN="$("$UV" tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
   mkdir -p "$COMP_DIR"
   done_any=""
-  case "${SHELL:-}" in *zsh) want_zsh=1 ;; *) want_zsh="" ;; esac
-  case "${SHELL:-}" in *bash) want_bash=1 ;; *) want_bash="" ;; esac
+  want_zsh=""; want_bash=""
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) ;;  # Git Bash: $SHELL is always bash.exe, even under zsh,
+                              # so only the rc files that already exist are edited
+    *)
+      case "${SHELL:-}" in *zsh) want_zsh=1 ;; esac
+      case "${SHELL:-}" in *bash) want_bash=1 ;; esac ;;
+  esac
   if [ -n "$want_zsh" ] || [ -f "$HOME/.zshrc" ]; then
     enable_completion zsh "$HOME/.zshrc" && done_any=1
   fi

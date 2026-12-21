@@ -1595,10 +1595,11 @@ CONFIG_FILES = ("config.json", "config.tmp", "completion.ps1", "completion.bash"
 
 
 def shell_profiles():
-    """The shell startup files that may hold the completion lines."""
+    """The shell startup files that may hold the completion lines: ~/.bashrc and
+    ~/.zshrc everywhere (Git Bash on Windows too), plus PowerShell's on Windows."""
+    found = [f for f in (Path.home() / ".bashrc", Path.home() / ".zshrc") if f.is_file()]
     if os.name != "nt":
-        return [f for f in (Path.home() / ".bashrc", Path.home() / ".zshrc") if f.is_file()]
-    found = []
+        return found
     for exe in ("powershell", "pwsh"):
         if not shutil.which(exe):
             continue
@@ -1668,21 +1669,24 @@ def cmd_uninstall(assume_yes=False):
         except OSError as e:
             warn(f"Couldn't edit {f} ({e}): remove the discord-presets lines yourself.")
 
-    conf = CONFIG_FILE.parent
-    for name in CONFIG_FILES:
+    folders = [CONFIG_FILE.parent]
+    if os.name == "nt":  # install.sh 1.0.0 run from Git Bash put its files there
+        folders.append(Path.home() / ".config" / "discord-presets")
+    for conf in folders:
+        for name in CONFIG_FILES:
+            try:
+                (conf / name).unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                warn(f"Couldn't remove {conf / name} ({e}).")
         try:
-            (conf / name).unlink()
+            conf.rmdir()
+            ok(f"Settings removed ({conf})")
         except FileNotFoundError:
             pass
-        except OSError as e:
-            warn(f"Couldn't remove {conf / name} ({e}).")
-    try:
-        conf.rmdir()
-        ok(f"Settings removed ({conf})")
-    except FileNotFoundError:
-        pass
-    except OSError:
-        print(dim(f"  Other files were left in {conf}."))
+        except OSError:
+            print(dim(f"  Other files were left in {conf}."))
 
     if drop_presets:
         for f in presets:
