@@ -975,6 +975,7 @@ class PresetTests(unittest.TestCase):
                     mock.patch.object(dp.sys, "stdout", fake):
                 dp.main()
             self.assertIn(b"__complete " + shell.encode(), out.getvalue())
+            self.assertIn(b"discord-presets.exe", out.getvalue())  # Windows: both names
             self.assertNotIn(b"\r", out.getvalue())
 
     # --- folder per preset ----------------------------------------------------

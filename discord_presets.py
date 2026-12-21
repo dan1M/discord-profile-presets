@@ -1345,7 +1345,7 @@ _discord_presets() {
     local words=("${COMP_WORDS[@]:1:COMP_CWORD}")
     COMPREPLY=($(discord-presets __complete bash "${words[@]/#/_}" 2>/dev/null))
 }
-complete -o default -F _discord_presets discord-presets
+complete -o default -F _discord_presets discord-presets discord-presets.exe
 """,
     "zsh": r"""# discord-presets Tab completion (zsh)
 _discord_presets() {
@@ -1354,7 +1354,7 @@ _discord_presets() {
     if (( ${#c} )); then compadd -a c; else _files; fi
 }
 (( $+functions[compdef] )) || { autoload -Uz compinit && compinit; }
-compdef _discord_presets discord-presets
+compdef _discord_presets discord-presets discord-presets.exe  # .exe: Git Bash on Windows
 """,
 }
 
