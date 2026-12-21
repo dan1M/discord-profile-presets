@@ -1,24 +1,30 @@
-# Creates a GitHub release automatically when a version tag is pushed.
+# Publishes a GitHub release automatically when __version__ changes on main.
 #
-# To release:
-#   1. bump __version__ in discord_presets.py (e.g. "1.1.0") and commit
-#   2. git tag v1.1.0
-#   3. git push origin main --tags
+# To release: bump __version__ in discord_presets.py (e.g. "1.1.0"), commit,
+# push to main (directly or by merging a branch). That's all.
 #
-# The workflow checks that the tag matches __version__, builds a clean zip
-# (script + README + LICENSE) and publishes the release with notes
-# generated from the commits since the previous tag.
+# The workflow reads __version__; if it's higher than every v* tag so far, it
+# runs the tests, then creates the tag vX.Y.Z on that commit and the release
+# (marked Latest) with a clean zip (script + README + LICENSE) and notes
+# generated from the commits since the previous tag. A version that is already
+# released, or lower than the last one, publishes nothing.
 
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: [discord_presets.py]   # where __version__ lives
+  workflow_dispatch:              # "Run workflow" button: retry a failed release
 
-# Write access only to publish the release; only runs on a tag pushed by a maintainer.
+# Write access only to create the tag and the release, and only from main.
 permissions:
   contents: write
+
+# Two pushes in a row never race to publish the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -26,36 +32,57 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0              # all tags, to compare versions
           persist-credentials: false  # gh below uses GH_TOKEN, git doesn't need it
 
-      - name: Check that the tag matches __version__
+      - name: Is __version__ a new release?
+        id: version
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
           VERSION=$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('discord_presets.py').read()).group(1))")
-          echo "tag: $TAG / __version__: $VERSION"
-          if [ "$TAG" != "$VERSION" ]; then
-            echo "::error::Tag v$TAG doesn't match __version__ = \"$VERSION\" in discord_presets.py. Bump it, commit, and tag again."
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::__version__ = \"$VERSION\" isn't X.Y.Z."
             exit 1
           fi
+          LAST=$(git tag -l 'v*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$LAST" ]; then
+            NEW=true
+          elif [ "$VERSION" = "$LAST" ] || git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            NEW=false; echo "v$VERSION is already released: nothing to do."
+          elif [ "$(printf '%s\n%s\n' "$LAST" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            NEW=false; echo "::warning::__version__ $VERSION is lower than the last release v$LAST: nothing published."
+          else
+            NEW=true
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+          echo "last release: ${LAST:-none} / __version__: $VERSION / publish: $NEW"
 
       - name: Check that the script compiles
+        if: steps.version.outputs.new == 'true'
         run: python3 -m py_compile discord_presets.py
 
       - name: Run tests
+        if: steps.version.outputs.new == 'true'
         run: python3 -m unittest discover tests -v
 
       - name: Build zip
+        if: steps.version.outputs.new == 'true'
         run: |
-          NAME="discord-profile-presets-${GITHUB_REF_NAME}"
+          NAME="discord-profile-presets-v${{ steps.version.outputs.version }}"
           mkdir -p "dist/$NAME"
           cp discord_presets.py README.md LICENSE "dist/$NAME/"
           cd dist && zip -r "$NAME.zip" "$NAME"
 
       - name: Publish release
+        if: steps.version.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
             --generate-notes \
-            "dist/discord-profile-presets-${GITHUB_REF_NAME}.zip"
+            --latest \
+            "dist/discord-profile-presets-$TAG.zip"

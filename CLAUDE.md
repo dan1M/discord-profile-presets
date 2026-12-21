@@ -153,9 +153,13 @@ behavior.
 
 1. Bump `__version__` in `discord_presets.py` (semver: fix = patch, feature = minor,
    incompatible preset format = major) and commit.
-2. `git tag vX.Y.Z && git push origin main --tags`
-3. The workflow checks tag == `__version__`, runs the tests, and publishes the
-   release with `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE).
+2. Push to `main`. Nothing else: no manual tag.
+3. The release workflow runs on pushes to `main` touching `discord_presets.py`: if
+   `__version__` (X.Y.Z) is higher than every `v*` tag, it runs the tests, creates
+   tag `vX.Y.Z` on that commit and the release (Latest) with
+   `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE). Same or lower
+   version: nothing. `workflow_dispatch` retries a failed one. The `v*` tag ruleset
+   must let GitHub Actions create tags.
 
 The repo slug `dan1M/discord-profile-presets` is hardcoded in install.sh, install.ps1,
 pyproject.toml and README.md: change all of them together if the repo moves.

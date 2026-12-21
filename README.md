@@ -230,10 +230,9 @@ Rules of the project: everything stays in `discord_presets.py`, standard library
 
 ### Releasing
 
-1. Bump `__version__` in `discord_presets.py` and commit.
-2. `git tag vX.Y.Z && git push origin main --tags`
+Bump `__version__` in `discord_presets.py`, commit, and push to `main` (directly or by merging a branch).
 
-The [release workflow](.github/workflows/release.yml) checks that the tag matches `__version__`, runs the tests, and publishes the release with its zip.
+The [release workflow](.github/workflows/release.yml) sees the new version, runs the tests, creates the `vX.Y.Z` tag and publishes the release (marked Latest) with its zip. A version that is already released, or lower than the last one, publishes nothing.
 
 ## Disclaimer
 
