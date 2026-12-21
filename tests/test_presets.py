@@ -714,6 +714,91 @@ class PresetTests(unittest.TestCase):
     def test_update_git_checkout_says_git_pull(self):
         self.assertIn("git pull", self.run_update("git"))
 
+    # --- uninstall -----------------------------------------------------------
+
+    PS_LOADER = ('if (Test-Path "$env:APPDATA\\discord-presets\\completion.ps1") '
+                 '{ . "$env:APPDATA\\discord-presets\\completion.ps1" }')
+
+    def test_completion_lines_removed_in_the_file_s_own_encoding(self):
+        mine = "Set-Alias ll Get-ChildItem\r\n# café\r\n"
+        added = "\r\n" + dp.COMPLETION_MARKER + "\r\n" + self.PS_LOADER + "\r\n"
+        manual = "discord-presets completion powershell | Out-String | Invoke-Expression\r\n"
+        for enc, bom in (("utf-16-le", b"\xff\xfe"), ("utf-8", b"\xef\xbb\xbf"),
+                         ("utf-8", b""), ("cp1252", b"")):
+            with self.subTest(enc=enc, bom=bom):
+                f = dp.PRESETS_DIR / "profile.ps1"
+                f.write_bytes(bom + (mine + added + manual + "Write-Host end\r\n").encode(enc))
+                self.assertTrue(dp.remove_completion_lines(f))
+                self.assertEqual(f.read_bytes(), bom + (mine + "Write-Host end\r\n").encode(enc))
+                self.assertFalse(dp.remove_completion_lines(f))  # nothing left: untouched
+
+    def test_completion_lines_removed_from_bashrc(self):
+        f = dp.PRESETS_DIR / ".bashrc"
+        f.write_text("alias ll=ls\n\n" + dp.COMPLETION_MARKER + "\n"
+                     '[ -f "/h/.config/discord-presets/completion.bash" ] && . '
+                     '"/h/.config/discord-presets/completion.bash"\nexport X=1\n', encoding="utf-8")
+        dp.remove_completion_lines(f)
+        self.assertEqual(f.read_text(encoding="utf-8"), "alias ll=ls\nexport X=1\n")
+
+    def uninstall(self, answers, kind="uv", os_name="posix", assume_yes=False):
+        profile = dp.PRESETS_DIR.parent / ("profile-" + dp.PRESETS_DIR.name)
+        profile.write_text("keep\n" + dp.COMPLETION_MARKER + "\nloader discord-presets\n",
+                           encoding="utf-8")
+        dp.save_config({"presets_dir": "x"})
+        (dp.CONFIG_FILE.parent / "completion.ps1").write_text("x", encoding="utf-8")
+        with mock.patch.object(dp, "shell_profiles", return_value=[profile]), \
+                mock.patch.object(dp, "install_kind", return_value=kind), \
+                mock.patch.object(dp, "_find_uv", return_value="/bin/uv"), \
+                mock.patch.object(dp.os, "name", os_name), \
+                mock.patch.object(dp, "ask_yes", side_effect=answers) as ask, \
+                mock.patch.object(dp.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
+                mock.patch.object(dp.subprocess, "Popen") as popen, \
+                redirect_stdout(io.StringIO()) as out:
+            dp.cmd_uninstall(assume_yes)
+        return profile, ask, run, popen, out.getvalue()
+
+    def test_uninstall_keeps_presets_unless_asked(self):
+        dp.cmd_save("keepme", assume_yes=True)
+        profile, ask, run, popen, out = self.uninstall([True, False])
+        self.assertEqual(profile.read_text(encoding="utf-8"), "keep\n")
+        self.assertFalse(dp.CONFIG_FILE.parent.exists())
+        self.assertEqual([d.name for d in dp.all_presets()], ["keepme"])
+        self.assertEqual(run.call_args[0][0], ["/bin/uv", "tool", "uninstall", "discord-profile-presets"])
+        self.assertIn("presets stay", out)
+
+    def test_uninstall_can_delete_presets_but_not_your_own_files(self):
+        dp.cmd_save("gone", assume_yes=True)
+        (dp.PRESETS_DIR / "my-notes.txt").write_text("mine", encoding="utf-8")
+        self.uninstall([True, True])
+        self.assertEqual([x.name for x in dp.PRESETS_DIR.iterdir()], ["my-notes.txt"])
+
+    def test_uninstall_cancelled_changes_nothing(self):
+        dp.cmd_save("stay", assume_yes=True)
+        with self.assertRaises(dp.Cancel):
+            self.uninstall([False])
+        self.assertTrue(dp.CONFIG_FILE.is_file())
+        self.assertEqual(len(dp.all_presets()), 1)
+
+    def test_uninstall_yes_asks_nothing_and_keeps_presets(self):
+        dp.cmd_save("stay", assume_yes=True)
+        _, ask, run, _, _ = self.uninstall([], assume_yes=True)
+        ask.assert_not_called()
+        self.assertEqual(len(dp.all_presets()), 1)
+        run.assert_called_once()
+
+    def test_uninstall_on_windows_waits_for_this_window(self):
+        _, _, run, popen, out = self.uninstall([True], os_name="nt")
+        run.assert_not_called()
+        script = popen.call_args[0][0][-1]
+        self.assertIn(f"Wait-Process -Id {os.getpid()}", script)
+        self.assertIn("'uninstall' 'discord-profile-presets'", script)
+
+    def test_uninstall_portable_copy_says_delete_the_file(self):
+        _, _, run, popen, out = self.uninstall([True], kind="portable", os_name=os.name)
+        run.assert_not_called()
+        popen.assert_not_called()
+        self.assertIn("just a file", out)
+
     # --- security: a preset folder from someone else -------------------------
 
     def set_image_name(self, folder, value):

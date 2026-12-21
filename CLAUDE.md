@@ -77,6 +77,12 @@ README.md, LICENSE (MIT), .gitignore
   replaced, a failed attempt leaves it broken); portable → `_update_portable()` replaces the
   file with the release's `discord_presets.py` after checking it compiles and has the
   version; git → `git pull`. The installers install the latest release tag too (main if none).
+- `cmd_uninstall()`: removes the completion lines from `shell_profiles()`
+  (`remove_completion_lines()`: marker + loader line, or the README's manual lines;
+  keeps the file's encoding, UTF-16 profiles included), the tool's own files in the
+  config dir, presets only if the user says yes (`_delete_preset_files()`, own files
+  only; `-y` keeps them), then `uv tool uninstall` through `_run_uv()` (shared with
+  `update`: on Windows a new window that waits for this process to exit).
 - Tab completion: `completion <shell>` prints a script (`COMPLETION_SCRIPTS`, PowerShell /
   bash / zsh); on Tab it calls the hidden `__complete <shell> _word...` (each word prefixed
   with `_`: Windows PowerShell 5 drops empty arguments), answered by `complete()` from the

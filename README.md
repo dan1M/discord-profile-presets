@@ -46,7 +46,7 @@ Then open a new terminal and run:
 discord-presets
 ```
 
-Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). The installer installs the latest release. To update: `discord-presets update` (see [Updates](#updates)). To uninstall: `uv tool uninstall discord-profile-presets` (your presets stay).
+Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). The installer installs the latest release. To update: `discord-presets update` (see [Updates](#updates)). To uninstall: `discord-presets uninstall` (see [Uninstall](#uninstall)).
 
 > Prefer to read before you run? The installers are short: [`install.sh`](install.sh), [`install.ps1`](install.ps1).
 
@@ -100,6 +100,7 @@ python discord_presets.py save                   # no name: asks for it (and bio
 python discord_presets.py apply                  # no name: pick a preset from the list
 python discord_presets.py folder "D:\Discord\presets"   # use another folder from now on
 python discord_presets.py update                 # update the tool to the latest release
+python discord_presets.py uninstall              # remove the tool (asks about your presets)
 ```
 
 | Option | Effect |
@@ -129,7 +130,7 @@ python discord_presets.py update                 # update the tool to the latest
 
 ### Tab completion
 
-With the quick install, Tab completes commands, options and your preset names (`discord-presets apply b` + Tab → `backup`): the installer turns it on in your PowerShell profile, or in `~/.bashrc` / `~/.zshrc`, and says where. Open a new terminal for it to work. To install without it, set `DPP_NO_COMPLETION=1` first; to remove it, delete the 2 `discord-presets` lines it added.
+With the quick install, Tab completes commands, options and your preset names (`discord-presets apply b` + Tab → `backup`): the installer turns it on in your PowerShell profile, or in `~/.bashrc` / `~/.zshrc`, and says where. Open a new terminal for it to work. To install without it, set `DPP_NO_COMPLETION=1` first; `discord-presets uninstall` removes it, or delete the 2 `discord-presets` lines yourself.
 
 To turn it on by hand (or if the installer couldn't), add one line to your shell's startup file:
 
@@ -156,6 +157,18 @@ Up to date: it shows nothing, and it never slows a command down. `update` then d
 - git checkout: it tells you to `git pull`.
 
 The check only contacts `github.com` (a plain request for the latest release page: nothing about you or your presets) and only runs in a terminal. To turn it off, set `DISCORD_PRESETS_NO_UPDATE_CHECK=1`.
+
+## Uninstall
+
+```
+discord-presets uninstall
+```
+
+It removes the command, the Tab-completion lines the installer added to your shell profile (nothing else in that file changes), and its settings folder. It then asks whether to delete your presets too: the answer is **no** unless you say yes, and files you added to a preset folder yourself always stay. `uninstall -y` asks nothing and keeps your presets. On Windows the command itself is removed in a new window, once the tool has closed.
+
+Portable copy: `python discord_presets.py uninstall` does the same cleanup, then you delete the script.
+
+By hand: `uv tool uninstall discord-profile-presets`, then remove the 2 `discord-presets` lines from your PowerShell profile or `~/.bashrc` / `~/.zshrc`, and the `discord-presets` settings folder (`%APPDATA%\discord-presets`, `~/Library/Application Support/discord-presets` or `~/.config/discord-presets`).
 
 ## Token
 

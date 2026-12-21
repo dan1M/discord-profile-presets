@@ -1142,7 +1142,12 @@ def cmd_delete(name, assume_yes=False):
     if not assume_yes:
         if not ask_yes(f"Delete \"{f.name}\" for good?"):
             raise Cancel()
-    # only the tool's own files: anything you added to the folder stays
+    _delete_preset_files(f)
+    ok(f"Preset {bold(f.name)} deleted.")
+
+
+def _delete_preset_files(f):
+    """Only the tool's own files: anything you added to the folder stays."""
     for x in [f / PRESET_JSON, f / RAW_JSON] + [i for k in IMAGE_KEYS for i in _image_files(f, k)]:
         if x.is_file():
             x.unlink()
@@ -1150,7 +1155,6 @@ def cmd_delete(name, assume_yes=False):
         f.rmdir()
     except OSError:
         print(dim(f"  Other files were left in {f}."))
-    ok(f"Preset {bold(f.name)} deleted.")
 
 
 def cmd_open():
@@ -1547,29 +1551,163 @@ def cmd_update():
         source = f"discord-profile-presets @ https://github.com/{REPO}/archive/refs/tags/v{latest}.zip"
         if not uv:
             raise ApiError("uv not found: run the install command from README.md again.")
-        if os.name == "nt":
-            # Windows can't replace a program while it runs: a new window waits for
-            # this one to close, then updates.
-            script = (f"Write-Host 'Updating Discord Profile Presets to {latest}...'; "
-                      f"Wait-Process -Id {os.getpid()},{os.getppid()} -ErrorAction SilentlyContinue; "
-                      f"& {_ps_quote(uv)} tool install --force {_ps_quote(source)}; "
-                      f"if ($LASTEXITCODE -eq 0) {{ Write-Host 'Done: discord-presets is now {latest}.' }} "
-                      f"else {{ Write-Host 'The update failed (see above).' }}; "
-                      f"Read-Host 'Press Enter to close'")
-            subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                              "-Command", script],
-                             creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
-            ok("The update runs in a new window, as soon as this one is done.")
-            return
-        if subprocess.run([uv, "tool", "install", "--force", source]).returncode != 0:
-            raise ApiError("The update failed (see above).")
-        ok(f"Updated to {latest}.")
+        if _run_uv([uv, "tool", "install", "--force", source], f"Updating Discord Profile "
+                   f"Presets to {latest}", f"Done: discord-presets is now {latest}."):
+            ok(f"Updated to {latest}.")
     elif kind == "portable":
         _update_portable(latest)
     elif kind == "git":
         print(f"  This copy is a git checkout: update it with {bold('git pull')}.")
     else:
         print(f"  Download it from {RELEASES_URL}/latest, or reinstall with the command in README.md.")
+
+
+def _run_uv(cmd, doing, done):
+    """Runs a uv command that replaces or removes this tool. Windows can't do that
+    while the tool runs (and a failed try leaves it broken): there, a new window
+    waits for this one to close, then runs it. Returns True if it ran here."""
+    if os.name == "nt":
+        script = (f"Write-Host {_ps_quote(doing + '...')}; "
+                  f"Wait-Process -Id {os.getpid()},{os.getppid()} -ErrorAction SilentlyContinue; "
+                  f"& {' '.join(_ps_quote(c) for c in cmd)}; "
+                  f"if ($LASTEXITCODE -eq 0) {{ Write-Host {_ps_quote(done)} }} "
+                  f"else {{ Write-Host 'It failed (see above).' }}; "
+                  f"Read-Host 'Press Enter to close'")
+        subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                          "-Command", script],
+                         creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        ok("It runs in a new window, as soon as this one is done.")
+        return False
+    if subprocess.run(cmd).returncode != 0:
+        raise ApiError("It failed (see above).")
+    return True
+
+
+# --- uninstall ---------------------------------------------------------------
+
+COMPLETION_MARKER = "# discord-presets: Tab completion (added by its installer)"  # = installers
+MANUAL_COMPLETION_LINES = (  # the lines README.md gives to turn completion on by hand
+    "discord-presets completion powershell | Out-String | Invoke-Expression",
+    'eval "$(discord-presets completion bash)"',
+    'eval "$(discord-presets completion zsh)"',
+)
+CONFIG_FILES = ("config.json", "config.tmp", "completion.ps1", "completion.bash", "completion.zsh")
+
+
+def shell_profiles():
+    """The shell startup files that may hold the completion lines."""
+    if os.name != "nt":
+        return [f for f in (Path.home() / ".bashrc", Path.home() / ".zshrc") if f.is_file()]
+    found = []
+    for exe in ("powershell", "pwsh"):
+        if not shutil.which(exe):
+            continue
+        try:
+            out = subprocess.run([exe, "-NoProfile", "-Command", "$PROFILE"], capture_output=True,
+                                 text=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if out and Path(out).is_file():
+            found.append(Path(out))
+    return found
+
+
+def remove_completion_lines(path):
+    """Takes the completion lines out of a shell startup file, keeping its encoding
+    and everything else. True if something was removed."""
+    data = path.read_bytes()
+    for bom, enc in ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"), (b"\xef\xbb\xbf", "utf-8")):
+        if data.startswith(bom):
+            break
+    else:
+        bom, enc = b"", "utf-8"
+    try:
+        text = data[len(bom):].decode(enc)
+    except UnicodeDecodeError:
+        enc = "latin-1"  # an ANSI file: latin-1 gives back the exact same bytes
+        text = data.decode(enc)
+    out, after_marker, changed = [], False, False
+    for line in text.splitlines(keepends=True):
+        bare = line.strip()
+        if after_marker:
+            after_marker = False
+            if "discord-presets" in bare:  # the loader line under the marker
+                continue
+        if bare == COMPLETION_MARKER:
+            if out and not out[-1].strip():  # the blank line the installer put before it
+                out.pop()
+            after_marker = changed = True
+            continue
+        if bare in MANUAL_COMPLETION_LINES:
+            changed = True
+            continue
+        out.append(line)
+    if changed:
+        tmp = path.with_name(path.name + ".dpp-tmp")
+        tmp.write_bytes(bom + "".join(out).encode(enc))
+        tmp.replace(path)
+    return changed
+
+
+def cmd_uninstall(assume_yes=False):
+    kind = install_kind()
+    presets = all_presets()
+    print(f"\n  This removes Discord Profile Presets: "
+          f"{'the command, ' if kind == 'uv' else ''}its Tab completion and its settings.")
+    if not assume_yes and not ask_yes("Uninstall?"):
+        raise Cancel()
+    drop_presets = False
+    if presets and not assume_yes:
+        drop_presets = ask_yes(f"Also delete your {len(presets)} preset(s) in {PRESETS_DIR}? "
+                               f"(they can't be brought back)")
+
+    for f in shell_profiles():
+        try:
+            if remove_completion_lines(f):
+                ok(f"Tab completion removed from {f}")
+        except OSError as e:
+            warn(f"Couldn't edit {f} ({e}): remove the discord-presets lines yourself.")
+
+    conf = CONFIG_FILE.parent
+    for name in CONFIG_FILES:
+        try:
+            (conf / name).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            warn(f"Couldn't remove {conf / name} ({e}).")
+    try:
+        conf.rmdir()
+        ok(f"Settings removed ({conf})")
+    except FileNotFoundError:
+        pass
+    except OSError:
+        print(dim(f"  Other files were left in {conf}."))
+
+    if drop_presets:
+        for f in presets:
+            _delete_preset_files(f)
+        try:
+            PRESETS_DIR.rmdir()
+        except OSError:
+            pass
+        ok("Presets deleted.")
+    elif presets:
+        print(f"  Your presets stay in {PRESETS_DIR}")
+
+    if kind == "uv":
+        uv = _find_uv()
+        if not uv:
+            raise ApiError("uv not found: run `uv tool uninstall discord-profile-presets` yourself.")
+        if _run_uv([uv, "tool", "uninstall", "discord-profile-presets"],
+                   "Removing Discord Profile Presets", "Done: discord-presets is uninstalled."):
+            ok("discord-presets is uninstalled.")
+    elif kind in ("portable", "git"):
+        print(f"  This copy is just a file: delete {Path(__file__).resolve()} to finish.")
+    elif kind == "frozen":
+        print(f"  Delete {sys.executable} to finish.")
+    else:
+        print("  To finish: pip uninstall discord-profile-presets (or pipx uninstall).")
 
 
 def _update_portable(latest):
@@ -1631,6 +1769,10 @@ def build_parser():
     fo.add_argument("path", nargs="?", help="new presets folder")
     fo.add_argument("--reset", action="store_true", help="go back to the default folder")
     sub.add_parser("update", help="update the tool to the latest version")
+    un = sub.add_parser("uninstall", help="remove the tool, its completion and settings "
+                                          "(asks before touching your presets)")
+    un.add_argument("-y", "--yes", action="store_true",
+                    help="don't ask (your presets are then kept)")
     co = sub.add_parser("completion", help="print the Tab-completion script for your shell")
     co.add_argument("shell", choices=SHELLS)
     return ap
@@ -1653,7 +1795,7 @@ def main():
             and not sys.stdin.isatty():
         ap.error(f"{args.cmd}: give a preset name (or run it in a terminal to be asked)")
 
-    checks = args.cmd not in ("completion", "update") and update_checks_on()
+    checks = args.cmd not in ("completion", "update", "uninstall") and update_checks_on()
     if checks:
         try:
             start_update_check()
@@ -1689,6 +1831,8 @@ def main():
             cmd_open()
         elif args.cmd == "update":
             cmd_update()
+        elif args.cmd == "uninstall":
+            cmd_uninstall(args.yes)
         elif args.cmd == "completion":
             sys.stdout.flush()  # plain \n line ends, even on Windows (zsh rejects \r)
             sys.stdout.buffer.write(COMPLETION_SCRIPTS[args.shell].encode("utf-8"))
