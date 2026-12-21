@@ -43,7 +43,9 @@ to the API directly works with any client.
 discord_presets.py              the whole tool
 tests/test_presets.py           offline unittest suite (mocked API)
 pyproject.toml                  hatchling packaging: `discord-presets` command, version read from __version__
-install.sh / install.ps1        one-line installers: install uv if missing, then `uv tool install`
+install.sh / install.ps1        one-line installers: install uv if missing, `uv tool install` the latest release,
+                                ask for the presets folder (`folder`; Enter = keep; DPP_PRESETS_DIR answers it;
+                                never asked without a terminal or with $CI), turn on completion
                                 (DPP_SOURCE env var overrides the source, used by CI and for local testing)
 .github/workflows/tests.yml     tests on Windows/macOS/Linux x Python 3.8 and newest (3.x) + installer runs
 .github/workflows/release.yml   tag v* -> checks + GitHub release with zip

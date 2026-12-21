@@ -6,7 +6,9 @@
 # Installs uv (https://docs.astral.sh/uv/) if needed, then installs the
 # `discord-presets` command with it. uv also fetches Python if you don't have it.
 # Re-run it to update.
-# Also turns on Tab completion for bash and zsh (set DPP_NO_COMPLETION=1 to skip).
+# Also turns on Tab completion for bash and zsh (set DPP_NO_COMPLETION=1 to skip),
+# and asks where to keep your presets (Enter = default; DPP_PRESETS_DIR=<folder> to
+# set it without being asked).
 set -eu
 
 REPO="dan1M/discord-profile-presets"
@@ -66,6 +68,27 @@ fi
 
 "$UV" tool install --force --quiet "$SOURCE"
 "$UV" tool update-shell >/dev/null 2>&1 || true
+BIN="$("$UV" tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
+DPP="$BIN/discord-presets"
+
+# --- presets folder -------------------------------------------------------------
+current_folder() {  # "  Presets folder: <path> (<source>)" -> <path>
+  "$DPP" folder 2>/dev/null | sed -n 's/^ *Presets folder: \(.*\) ([^)]*)$/\1/p'
+}
+
+if [ -n "${DPP_PRESETS_DIR:-}" ]; then
+  "$DPP" folder "$DPP_PRESETS_DIR" || say "Couldn't use $DPP_PRESETS_DIR: change it later with  discord-presets folder <path>"
+elif [ -z "${CI:-}" ] && ( : </dev/tty ) 2>/dev/null; then
+  # The script itself comes in on stdin (curl | sh): ask on the terminal instead.
+  say ""
+  say "Where should your presets be stored?"
+  printf '  Press Enter to keep %s, or type another folder: ' "$(current_folder)" > /dev/tty
+  answer=""
+  read -r answer < /dev/tty || answer=""
+  if [ -n "$answer" ]; then
+    "$DPP" folder "$answer" || say "Couldn't use that folder: change it later with  discord-presets folder <path>"
+  fi
+fi
 
 # --- Tab completion -------------------------------------------------------------
 # The scripts go to files (refreshed on every run); the shell's rc file only loads
@@ -97,7 +120,6 @@ enable_completion() {  # $1 = shell, $2 = its rc file
 if [ -n "${DPP_NO_COMPLETION:-}" ]; then
   say "Tab completion: skipped (DPP_NO_COMPLETION is set)."
 else
-  BIN="$("$UV" tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
   mkdir -p "$COMP_DIR"
   done_any=""
   want_zsh=""; want_bash=""
@@ -119,6 +141,7 @@ fi
 
 say ""
 say "Done! Open a new terminal and run:  discord-presets"
-say "Your presets will be stored in:     ~/discord-presets"
+say "Your presets are stored in:         $(current_folder)"
+say "  (to change it later:  discord-presets folder <path>)"
 say "To update:     discord-presets update   (it tells you when there's a new version)"
 say "To uninstall:  discord-presets uninstall   (asks before touching your presets)"

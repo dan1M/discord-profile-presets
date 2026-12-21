@@ -46,7 +46,7 @@ Then open a new terminal and run:
 discord-presets
 ```
 
-Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). The installer installs the latest release. To update: `discord-presets update` (see [Updates](#updates)). To uninstall: `discord-presets uninstall` (see [Uninstall](#uninstall)).
+Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). The installer installs the latest release, and asks where to keep your presets: press Enter for the default, or type a folder (a OneDrive/Dropbox folder works well). To answer in advance, set `DPP_PRESETS_DIR` before running it. To update: `discord-presets update` (see [Updates](#updates)). To uninstall: `discord-presets uninstall` (see [Uninstall](#uninstall)).
 
 > Prefer to read before you run? The installers are short: [`install.sh`](install.sh), [`install.ps1`](install.ps1).
 
