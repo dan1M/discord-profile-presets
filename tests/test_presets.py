@@ -922,9 +922,15 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(self.comp("apply", "backup", ""), [])  # one name only
         self.assertEqual(sorted(x.name for x in dp.PRESETS_DIR.iterdir()), before)  # read-only
 
-    def test_completion_helper_never_fails(self):
+    @staticmethod
+    def byte_stdout():
+        """A real text stdout over bytes (main() writes completion output to .buffer).
+        Not a Mock: since Python 3.14, argparse asks stdout.fileno() whether to color."""
         out = io.BytesIO()
-        fake = mock.Mock(buffer=out)
+        return io.TextIOWrapper(out, encoding="utf-8"), out
+
+    def test_completion_helper_never_fails(self):
+        fake, out = self.byte_stdout()
         with mock.patch.object(dp.sys, "argv", ["x", "__complete", "bash", "_ap"]), \
                 mock.patch.object(dp.sys, "stdout", fake):
             dp.main()
@@ -938,9 +944,9 @@ class PresetTests(unittest.TestCase):
 
     def test_completion_scripts_have_unix_line_ends(self):
         for shell in dp.SHELLS:
-            out = io.BytesIO()
+            fake, out = self.byte_stdout()
             with mock.patch.object(dp.sys, "argv", ["x", "completion", shell]), \
-                    mock.patch.object(dp.sys, "stdout", mock.Mock(buffer=out)):
+                    mock.patch.object(dp.sys, "stdout", fake):
                 dp.main()
             self.assertIn(b"__complete " + shell.encode(), out.getvalue())
             self.assertNotIn(b"\r", out.getvalue())
