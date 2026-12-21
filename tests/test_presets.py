@@ -759,6 +759,21 @@ class PresetTests(unittest.TestCase):
             dp.cmd_uninstall(assume_yes)
         return profile, ask, run, popen, out.getvalue()
 
+    def test_list_says_where_it_looked(self):
+        with redirect_stdout(io.StringIO()) as out:
+            dp.cmd_list()
+        self.assertIn(f"No presets yet in {dp.PRESETS_DIR}", out.getvalue())
+
+    def test_uninstall_says_which_folder_it_looked_in(self):
+        *_, out = self.uninstall([True])
+        self.assertIn(f"No presets in {dp.PRESETS_DIR}", out)
+
+    def test_uninstall_tells_how_to_find_a_saved_folder_again(self):
+        dp.cmd_save("kept", assume_yes=True)
+        with mock.patch.object(dp, "PRESETS_SOURCE", "saved setting"):
+            *_, out = self.uninstall([True, False])
+        self.assertIn(f'discord-presets folder "{dp.PRESETS_DIR}"', out)
+
     def test_uninstall_keeps_presets_unless_asked(self):
         dp.cmd_save("keepme", assume_yes=True)
         profile, ask, run, popen, out = self.uninstall([True, False])

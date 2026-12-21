@@ -35,7 +35,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-__version__ = "1.0.2"
+__version__ = "1.0.3"
 
 API = "https://discord.com/api/v9"
 CDN = "https://cdn.discordapp.com"
@@ -1120,7 +1120,7 @@ def cmd_show(name):
 def cmd_list(numbered=False):
     files = all_presets()
     if not files:
-        print(f"  {dim('No presets yet.')}")
+        print(f"  {dim('No presets yet in ' + str(PRESETS_DIR) + '.')}")
         return []
     names = []
     for i, f in enumerate(files, 1):
@@ -1698,6 +1698,11 @@ def cmd_uninstall(assume_yes=False):
         ok("Presets deleted.")
     elif presets:
         print(f"  Your presets stay in {PRESETS_DIR}")
+        if PRESETS_SOURCE == "saved setting":  # that setting is gone with the rest
+            print(f"  After a reinstall, point the tool back to them with:\n"
+                  f"    discord-presets folder \"{PRESETS_DIR}\"")
+    else:
+        print(f"  No presets in {PRESETS_DIR}")
 
     if kind == "uv":
         uv = _find_uv()
