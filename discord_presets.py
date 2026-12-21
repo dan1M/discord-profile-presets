@@ -35,7 +35,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 API = "https://discord.com/api/v9"
 CDN = "https://cdn.discordapp.com"
