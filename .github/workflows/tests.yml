@@ -58,7 +58,7 @@ jobs:
           grep -l "discord-presets: Tab completion" "$HOME/.bashrc" "$HOME/.zshrc" 2>/dev/null | grep -q .
       - name: install.ps1
         if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell   # Windows PowerShell 5.1: what the README's command runs
         run: |
           $env:DPP_SOURCE = "$PWD"
           ./install.ps1

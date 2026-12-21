@@ -9,6 +9,15 @@
 
 $ErrorActionPreference = "Stop"
 
+function Invoke-Quiet($block) {
+    # Runs a program with its messages hidden. Windows PowerShell 5.1 turns anything
+    # a program writes to stderr into an error once redirected, and "Stop" would
+    # then abort the install over an info line like uv's "Updated PATH...".
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { & $block 2>$null } finally { $ErrorActionPreference = $saved }
+}
+
 $Repo = "dan1M/discord-profile-presets"
 function Say($msg) { Write-Host "  $msg" }
 
@@ -65,7 +74,7 @@ if (-not $uv) {
 
 & $uv tool install --force --quiet $Source
 if ($LASTEXITCODE -ne 0) { Say "Installation failed (see the error above)."; exit 1 }
-& $uv tool update-shell *> $null
+Invoke-Quiet { & $uv tool update-shell } | Out-Null
 
 # --- Tab completion -------------------------------------------------------------
 # The script goes to a file (refreshed on every run); the profile only loads that
