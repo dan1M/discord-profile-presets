@@ -45,7 +45,7 @@ tests/test_presets.py           offline unittest suite (mocked API)
 pyproject.toml                  hatchling packaging: `discord-presets` command, version read from __version__
 install.sh / install.ps1        one-line installers: install uv if missing, then `uv tool install`
                                 (DPP_SOURCE env var overrides the source, used by CI and for local testing)
-.github/workflows/tests.yml     tests on Windows/macOS/Linux x Python 3.8/3.13 + installer runs
+.github/workflows/tests.yml     tests on Windows/macOS/Linux x Python 3.8 and newest (3.x) + installer runs
 .github/workflows/release.yml   tag v* -> checks + GitHub release with zip
 README.md, LICENSE (MIT), .gitignore
 ```

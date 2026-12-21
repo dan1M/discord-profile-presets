@@ -1,5 +1,6 @@
-# Runs the offline test suite on Windows, macOS and Linux, on the oldest and
-# newest supported Python, for every push and pull request.
+# Runs the offline test suite on Windows, macOS and Linux, on the oldest
+# supported Python (3.8) and the newest stable one ("3.x"), for every push and
+# pull request.
 
 name: Tests
 
@@ -18,11 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-latest]
-        python: ["3.8", "3.13"]
+        python: ["3.8", "3.x"]   # 3.x = newest stable: new versions are tested as they ship
         exclude:
           # Apple Silicon runners have no Python 3.8 build, and the Intel macOS
           # runners are retired (jobs wait for one forever). 3.8 is still tested on
-          # Linux and Windows; macOS runs 3.13.
+          # Linux and Windows; macOS runs the newest.
           - os: macos-latest
             python: "3.8"
     runs-on: ${{ matrix.os }}
