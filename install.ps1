@@ -10,11 +10,36 @@
 $ErrorActionPreference = "Stop"
 
 $Repo = "dan1M/discord-profile-presets"
-$Source = if ($env:DPP_SOURCE) { $env:DPP_SOURCE } else {
-    "discord-profile-presets @ https://github.com/$Repo/archive/refs/heads/main.zip"
+function Say($msg) { Write-Host "  $msg" }
+
+function Get-LatestTag {
+    # The latest release's tag, read from the redirect of /releases/latest (no API key,
+    # no rate limit). $null if there's no release yet.
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $req = [Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
+        $req.AllowAutoRedirect = $false
+        $req.Method = "HEAD"
+        $req.UserAgent = "discord-presets-installer"
+        $resp = $req.GetResponse()
+        $loc = $resp.Headers["Location"]
+        $resp.Close()
+        if ($loc -match '/releases/tag/(v\d+\.\d+\.\d+)$') { return $Matches[1] }
+    } catch { }
+    return $null
 }
 
-function Say($msg) { Write-Host "  $msg" }
+# Installs the latest release (a tested, published version), not whatever is on main.
+if ($env:DPP_SOURCE) {
+    $Source = $env:DPP_SOURCE
+} else {
+    $Tag = Get-LatestTag
+    if ($Tag) {
+        $Source = "discord-profile-presets @ https://github.com/$Repo/archive/refs/tags/$Tag.zip"
+    } else {
+        $Source = "discord-profile-presets @ https://github.com/$Repo/archive/refs/heads/main.zip"
+    }
+}
 
 function Find-Uv {
     $cmd = Get-Command uv -ErrorAction SilentlyContinue
@@ -25,7 +50,7 @@ function Find-Uv {
     return $null
 }
 
-Say "Installing Discord Profile Presets..."
+Say "Installing Discord Profile Presets $(if ($Tag) { $Tag } else { '(latest code)' })..."
 
 $uv = Find-Uv
 if (-not $uv) {
@@ -101,6 +126,6 @@ if ($env:DPP_NO_COMPLETION) {
 Say ""
 Say "Done! Open a new terminal and run:  discord-presets"
 Say "Your presets will be stored in:     $env:USERPROFILE\discord-presets"
-Say "To update, run the install command again."
+Say "To update:     discord-presets update   (it tells you when there's a new version)"
 Say "To uninstall:  uv tool uninstall discord-profile-presets"
 Say "  (and remove the 2 discord-presets lines from your PowerShell profile)"

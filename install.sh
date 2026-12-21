@@ -10,11 +10,35 @@
 set -eu
 
 REPO="dan1M/discord-profile-presets"
-SOURCE="${DPP_SOURCE:-discord-profile-presets @ https://github.com/$REPO/archive/refs/heads/main.zip}"
-
 say() { printf '  %s\n' "$*"; }
 
-say "Installing Discord Profile Presets..."
+# The latest release's tag, read from the redirect of /releases/latest (no API key,
+# no rate limit). Empty if there's no release yet.
+latest_tag() {
+  url="https://github.com/$REPO/releases/latest"
+  if command -v curl >/dev/null 2>&1; then
+    headers=$(curl -fsSI -A discord-presets-installer "$url" 2>/dev/null || true)
+  else
+    headers=$(wget -q -S --spider --max-redirect=0 -U discord-presets-installer "$url" 2>&1 || true)
+  fi
+  printf '%s\n' "$headers" | tr -d '\r' \
+    | sed -n 's#^ *[Ll]ocation: .*/releases/tag/\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' | head -n 1
+}
+
+# Installs the latest release (a tested, published version), not whatever is on main.
+TAG=""
+if [ -n "${DPP_SOURCE:-}" ]; then
+  SOURCE="$DPP_SOURCE"
+else
+  TAG="$(latest_tag)"
+  if [ -n "$TAG" ]; then
+    SOURCE="discord-profile-presets @ https://github.com/$REPO/archive/refs/tags/$TAG.zip"
+  else
+    SOURCE="discord-profile-presets @ https://github.com/$REPO/archive/refs/heads/main.zip"
+  fi
+fi
+
+say "Installing Discord Profile Presets ${TAG:-(latest code)}..."
 
 if command -v uv >/dev/null 2>&1; then
   UV="uv"
@@ -84,6 +108,6 @@ fi
 say ""
 say "Done! Open a new terminal and run:  discord-presets"
 say "Your presets will be stored in:     ~/discord-presets"
-say "To update, run the install command again."
+say "To update:     discord-presets update   (it tells you when there's a new version)"
 say "To uninstall:  uv tool uninstall discord-profile-presets"
 say "  (and remove the 2 discord-presets lines from your ~/.bashrc / ~/.zshrc)"

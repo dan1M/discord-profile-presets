@@ -5,7 +5,8 @@
 #
 # The workflow reads __version__; if it's higher than every v* tag so far, it
 # runs the tests, then creates the tag vX.Y.Z on that commit and the release
-# (marked Latest) with a clean zip (script + README + LICENSE) and notes
+# (marked Latest) with discord_presets.py alone, a zip (script + README +
+# LICENSE), SHA256SUMS, and notes
 # generated from the commits since the previous tag. A version that is already
 # released, or lower than the last one, publishes nothing.
 
@@ -65,13 +66,17 @@ jobs:
         if: steps.version.outputs.new == 'true'
         run: python3 -m unittest discover tests -v
 
-      - name: Build zip
+      - name: Build release files
         if: steps.version.outputs.new == 'true'
         run: |
           NAME="discord-profile-presets-v${{ steps.version.outputs.version }}"
           mkdir -p "dist/$NAME"
           cp discord_presets.py README.md LICENSE "dist/$NAME/"
-          cd dist && zip -r "$NAME.zip" "$NAME"
+          cd dist
+          zip -r "$NAME.zip" "$NAME"
+          cp "$NAME/discord_presets.py" .   # alone: the portable copy, and what `update` downloads
+          sha256sum "$NAME.zip" discord_presets.py > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Publish release
         if: steps.version.outputs.new == 'true'
@@ -85,4 +90,6 @@ jobs:
             --title "$TAG" \
             --generate-notes \
             --latest \
-            "dist/discord-profile-presets-$TAG.zip"
+            "dist/discord-profile-presets-$TAG.zip" \
+            dist/discord_presets.py \
+            dist/SHA256SUMS

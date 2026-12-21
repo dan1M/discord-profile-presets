@@ -46,7 +46,7 @@ Then open a new terminal and run:
 discord-presets
 ```
 
-Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). To update, run the install command again. To uninstall: `uv tool uninstall discord-profile-presets` (your presets stay).
+Your presets are stored in a `discord-presets` folder in your home folder (`~/discord-presets`, or `C:\Users\you\discord-presets`). The installer installs the latest release. To update: `discord-presets update` (see [Updates](#updates)). To uninstall: `uv tool uninstall discord-profile-presets` (your presets stay).
 
 > Prefer to read before you run? The installers are short: [`install.sh`](install.sh), [`install.ps1`](install.ps1).
 
@@ -74,7 +74,7 @@ Works on **Windows, macOS and Linux**. Depending on your system, the Python comm
 - **Windows:** if `python` isn't found, try `py`.
 - **macOS with Python from python.org:** run **Install Certificates.command** once (in Applications → Python 3.x), otherwise HTTPS requests fail with a certificate error.
 
-To update, download the new release and replace `discord_presets.py`. Your `presets/` folder stays as is.
+To update: `python discord_presets.py update` replaces the script with the latest release's (see [Updates](#updates)). Your `presets/` folder stays as is.
 
 ## Usage
 
@@ -99,6 +99,7 @@ python discord_presets.py open                   # open the presets folder
 python discord_presets.py save                   # no name: asks for it (and bio / status)
 python discord_presets.py apply                  # no name: pick a preset from the list
 python discord_presets.py folder "D:\Discord\presets"   # use another folder from now on
+python discord_presets.py update                 # update the tool to the latest release
 ```
 
 | Option | Effect |
@@ -139,6 +140,22 @@ To turn it on by hand (or if the installer couldn't), add one line to your shell
 | zsh | `~/.zshrc` | `eval "$(discord-presets completion zsh)"` |
 
 On Windows, if PowerShell says running scripts is disabled, your profile can't run at all: that's the execution policy, `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` allows it for your account (your call). Completion only exists for the installed `discord-presets` command, not `python discord_presets.py`.
+
+## Updates
+
+Once a day, in the background, the tool asks GitHub for the latest release. When there's a newer one, a line at the end tells you so:
+
+```
+  Update available: 1.0.0 → 1.1.0. Run discord-presets update
+```
+
+Up to date: it shows nothing, and it never slows a command down. `update` then does it:
+
+- installed with the installer: it installs the new release with uv. On Windows that happens in a new window, once the tool has closed (Windows can't replace a program while it runs);
+- portable copy: it downloads the release's `discord_presets.py`, checks it, and replaces the script;
+- git checkout: it tells you to `git pull`.
+
+The check only contacts `github.com` (a plain request for the latest release page: nothing about you or your presets) and only runs in a terminal. To turn it off, set `DISCORD_PRESETS_NO_UPDATE_CHECK=1`.
 
 ## Token
 

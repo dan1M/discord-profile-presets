@@ -67,6 +67,16 @@ README.md, LICENSE (MIT), .gitignore
   (`msvcrt` on Windows, `termios` raw mode elsewhere); Esc raises `Cancel` (= back).
   Not a terminal (`keys_ok()` false): plain `input()` lines. `flow_save` / `flow_apply`
   are the guided versions, shared by the menu and name-less `save` / `apply`.
+- Updates (npm-style): `start_update_check()` refreshes `latest_version` in the config at
+  most once a day in a daemon thread (`latest_release()`: HEAD on github.com
+  `/releases/latest`, version read from the redirect, no API); `print_update_notice()`
+  prints one line if it's newer, nothing otherwise. Only in a terminal, never for
+  `completion`, off with `DISCORD_PRESETS_NO_UPDATE_CHECK`. `cmd_update()` by
+  `install_kind()`: uv → `uv tool install --force` the release tag zip (on Windows in a new
+  PowerShell window that waits for this process and its launcher: a running tool can't be
+  replaced, a failed attempt leaves it broken); portable → `_update_portable()` replaces the
+  file with the release's `discord_presets.py` after checking it compiles and has the
+  version; git → `git pull`. The installers install the latest release tag too (main if none).
 - Tab completion: `completion <shell>` prints a script (`COMPLETION_SCRIPTS`, PowerShell /
   bash / zsh); on Tab it calls the hidden `__complete <shell> _word...` (each word prefixed
   with `_`: Windows PowerShell 5 drops empty arguments), answered by `complete()` from the
@@ -157,7 +167,8 @@ behavior.
 3. The release workflow runs on pushes to `main` touching `discord_presets.py`: if
    `__version__` (X.Y.Z) is higher than every `v*` tag, it runs the tests, creates
    tag `vX.Y.Z` on that commit and the release (Latest) with
-   `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE). Same or lower
+   `discord_presets.py`, `discord-profile-presets-vX.Y.Z.zip` (script + README + LICENSE)
+   and `SHA256SUMS` (`update` downloads the `.py` for portable copies). Same or lower
    version: nothing. `workflow_dispatch` retries a failed one. The `v*` tag ruleset
    must let GitHub Actions create tags.
 

@@ -24,8 +24,10 @@ import getpass
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.error
@@ -1413,6 +1415,188 @@ def complete(words, shell="bash"):
     return out
 
 
+# --- updates -------------------------------------------------------------------
+# Like npm: once a day, in the background, ask GitHub for the latest release
+# (only github.com, at a fixed address, nothing sent but a plain request). If it's
+# newer, a one-line notice says so with the command to run; up to date: nothing.
+# `update` does the update. Opt out with DISCORD_PRESETS_NO_UPDATE_CHECK=1.
+
+REPO = "dan1M/discord-profile-presets"
+RELEASES_URL = f"https://github.com/{REPO}/releases"
+UPDATE_EVERY = 24 * 3600  # seconds between two checks
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # the redirect itself is the answer: /releases/tag/vX.Y.Z
+
+
+def latest_release(timeout=3):
+    """The latest release's version ("1.2.0"), or None if unknown."""
+    req = urllib.request.Request(RELEASES_URL + "/latest", method="HEAD",
+                                 headers={"User-Agent": "discord-presets"})
+    try:
+        urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout).close()
+        return None
+    except urllib.error.HTTPError as e:
+        location = e.headers.get("Location") or ""
+    except Exception:
+        return None
+    m = re.search(r"/releases/tag/v(\d+\.\d+\.\d+)$", location)
+    return m.group(1) if m else None
+
+
+def _version_tuple(v):
+    try:
+        return tuple(int(x) for x in v.split("."))
+    except (AttributeError, ValueError):
+        return (0,)
+
+
+def newer(v):
+    return bool(v) and _version_tuple(v) > _version_tuple(__version__)
+
+
+def update_checks_on():
+    return (not os.environ.get("DISCORD_PRESETS_NO_UPDATE_CHECK")
+            and sys.stdout.isatty() and sys.stdin.isatty())
+
+
+def start_update_check():
+    """Refreshes the known latest version in the background, at most once a day.
+    Never slows the command down and never fails: the notice uses what's known."""
+    cfg = load_config()
+    if time.time() - float(cfg.get("update_checked_at") or 0) < UPDATE_EVERY:
+        return None
+
+    def run():
+        latest = latest_release()
+        try:
+            data = load_config()
+            data["update_checked_at"] = int(time.time())
+            if latest:
+                data["latest_version"] = latest
+            save_config(data)
+        except Exception:
+            pass
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t
+
+
+def install_kind():
+    """How this copy was installed: uv, portable, git, frozen or other."""
+    if getattr(sys, "frozen", False):
+        return "frozen"
+    if (Path(sys.prefix) / "uv-receipt.toml").is_file():
+        return "uv"
+    here = Path(__file__).resolve()
+    if any(part in ("site-packages", "dist-packages") for part in here.parts):
+        return "other"
+    if (here.parent / ".git").exists():
+        return "git"
+    return "portable"
+
+
+def update_command():
+    if install_kind() in ("portable", "git"):
+        return f"python {Path(sys.argv[0]).name} update"
+    return "discord-presets update"
+
+
+def print_update_notice():
+    latest = load_config().get("latest_version")
+    if newer(latest):
+        print(f"\n  {yellow('Update available:')} {__version__} → {bold(latest)}. "
+              f"Run {bold(update_command())}")
+
+
+def _find_uv():
+    found = shutil.which("uv")
+    if found:
+        return found
+    exe = "uv.exe" if os.name == "nt" else "uv"
+    for d in (Path.home() / ".local" / "bin", Path.home() / ".cargo" / "bin"):
+        if (d / exe).is_file():
+            return str(d / exe)
+    return None
+
+
+def _ps_quote(text):
+    return "'" + str(text).replace("'", "''") + "'"
+
+
+def cmd_update():
+    step("Looking for the latest version...")
+    latest = latest_release(timeout=10)
+    if not latest:
+        raise ApiError(f"No release found (or GitHub can't be reached right now): {RELEASES_URL}")
+    data = load_config()
+    data.update(latest_version=latest, update_checked_at=int(time.time()))
+    try:
+        save_config(data)
+    except OSError:
+        pass
+    if not newer(latest):
+        ok(f"You have the latest version ({__version__}).")
+        return
+    kind = install_kind()
+    print(f"  {__version__} → {bold(latest)}  {dim(RELEASES_URL + '/tag/v' + latest)}")
+    if kind == "uv":
+        uv = _find_uv()
+        source = f"discord-profile-presets @ https://github.com/{REPO}/archive/refs/tags/v{latest}.zip"
+        if not uv:
+            raise ApiError("uv not found: run the install command from README.md again.")
+        if os.name == "nt":
+            # Windows can't replace a program while it runs: a new window waits for
+            # this one to close, then updates.
+            script = (f"Write-Host 'Updating Discord Profile Presets to {latest}...'; "
+                      f"Wait-Process -Id {os.getpid()},{os.getppid()} -ErrorAction SilentlyContinue; "
+                      f"& {_ps_quote(uv)} tool install --force {_ps_quote(source)}; "
+                      f"if ($LASTEXITCODE -eq 0) {{ Write-Host 'Done: discord-presets is now {latest}.' }} "
+                      f"else {{ Write-Host 'The update failed (see above).' }}; "
+                      f"Read-Host 'Press Enter to close'")
+            subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                              "-Command", script],
+                             creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+            ok("The update runs in a new window, as soon as this one is done.")
+            return
+        if subprocess.run([uv, "tool", "install", "--force", source]).returncode != 0:
+            raise ApiError("The update failed (see above).")
+        ok(f"Updated to {latest}.")
+    elif kind == "portable":
+        _update_portable(latest)
+    elif kind == "git":
+        print(f"  This copy is a git checkout: update it with {bold('git pull')}.")
+    else:
+        print(f"  Download it from {RELEASES_URL}/latest, or reinstall with the command in README.md.")
+
+
+def _update_portable(latest):
+    """Replaces this file with the release's discord_presets.py (checked first)."""
+    here = Path(__file__).resolve()
+    url = f"{RELEASES_URL}/download/v{latest}/discord_presets.py"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "discord-presets"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            if urllib.parse.urlsplit(r.geturl()).scheme != "https":
+                raise ApiError("Refused a non-https download.")
+            code = r.read()
+    except (urllib.error.URLError, OSError) as e:
+        raise ApiError(f"Couldn't download the new version: {e}")
+    try:
+        text = code.decode("utf-8")
+        compile(text, str(here), "exec")
+    except (UnicodeDecodeError, SyntaxError, ValueError):
+        raise ApiError("The downloaded file isn't valid: nothing changed.")
+    if f'__version__ = "{latest}"' not in text:
+        raise ApiError("The downloaded file isn't the expected version: nothing changed.")
+    tmp = here.with_name(here.name + ".new")
+    tmp.write_bytes(code)
+    tmp.replace(here)
+    ok(f"Updated to {latest}: {here}")
+
+
 def build_parser():
     ap = argparse.ArgumentParser(
         prog="discord-presets",
@@ -1446,6 +1630,7 @@ def build_parser():
     fo = sub.add_parser("folder", help="show or change the presets folder (kept for next runs)")
     fo.add_argument("path", nargs="?", help="new presets folder")
     fo.add_argument("--reset", action="store_true", help="go back to the default folder")
+    sub.add_parser("update", help="update the tool to the latest version")
     co = sub.add_parser("completion", help="print the Tab-completion script for your shell")
     co.add_argument("shell", choices=SHELLS)
     return ap
@@ -1468,11 +1653,20 @@ def main():
             and not sys.stdin.isatty():
         ap.error(f"{args.cmd}: give a preset name (or run it in a terminal to be asked)")
 
+    checks = args.cmd not in ("completion", "update") and update_checks_on()
+    if checks:
+        try:
+            start_update_check()
+        except Exception:
+            pass
+
     try:
         if args.cmd is None:
             if not sys.stdin.isatty():
                 ap.print_help()
                 return
+            if checks:
+                print_update_notice()
             interactive()
         elif args.cmd == "save":
             if args.name:  # a name given: no questions, save everything not opted out
@@ -1493,6 +1687,8 @@ def main():
             cmd_delete(args.name or pick_preset("Which one?"), args.yes)
         elif args.cmd == "open":
             cmd_open()
+        elif args.cmd == "update":
+            cmd_update()
         elif args.cmd == "completion":
             sys.stdout.flush()  # plain \n line ends, even on Windows (zsh rejects \r)
             sys.stdout.buffer.write(COMPLETION_SCRIPTS[args.shell].encode("utf-8"))
@@ -1507,6 +1703,8 @@ def main():
         sys.exit(1)
     except (KeyboardInterrupt, EOFError):
         print(dim("\n  Bye!"))
+    if checks and args.cmd is not None:
+        print_update_notice()
 
 
 if __name__ == "__main__":

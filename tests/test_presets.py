@@ -9,6 +9,8 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.error
+import time
 import urllib.request
 from contextlib import redirect_stdout
 from unittest import mock
@@ -591,6 +593,126 @@ class PresetTests(unittest.TestCase):
         with self.assertRaises(dp.ApiError):
             dp.cmd_save("x", assume_yes=True)
         self.assertEqual(dp.all_presets(), [])
+
+    # --- updates -------------------------------------------------------------
+
+    def fake_github(self, location):
+        """build_opener() whose request ends on a redirect to `location`."""
+        def open_(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 302, "Found",
+                                         {"Location": location}, None)
+        return mock.patch.object(dp.urllib.request, "build_opener",
+                                 return_value=mock.Mock(open=open_))
+
+    def test_latest_release_read_from_the_redirect(self):
+        with self.fake_github(f"https://github.com/{dp.REPO}/releases/tag/v1.4.2"):
+            self.assertEqual(dp.latest_release(), "1.4.2")
+        with self.fake_github(f"https://github.com/{dp.REPO}/releases"):  # no release yet
+            self.assertIsNone(dp.latest_release())
+        with self.fake_github(f"https://github.com/{dp.REPO}/releases/tag/v1.0; rm -rf"):
+            self.assertIsNone(dp.latest_release())
+
+    def test_newer_compares_numbers(self):
+        with mock.patch.object(dp, "__version__", "1.9.0"):
+            self.assertTrue(dp.newer("1.10.0"))
+            self.assertFalse(dp.newer("1.9.0"))
+            self.assertFalse(dp.newer("1.2.9"))
+            self.assertFalse(dp.newer(None))
+            self.assertFalse(dp.newer("garbage"))
+
+    def test_notice_only_when_a_newer_version_exists(self):
+        with mock.patch.object(dp, "__version__", "1.0.0"):
+            for latest, shown in (("1.1.0", True), ("1.0.0", False), (None, False)):
+                dp.save_config({"latest_version": latest} if latest else {})
+                with self.subTest(latest=latest), redirect_stdout(io.StringIO()) as out:
+                    dp.print_update_notice()
+                self.assertEqual("Update available" in out.getvalue(), shown)
+                if shown:
+                    self.assertIn("update", out.getvalue())
+
+    def test_background_check_at_most_once_a_day(self):
+        dp.save_config({"update_checked_at": int(time.time()) - 60})
+        with mock.patch.object(dp, "latest_release") as lr:
+            self.assertIsNone(dp.start_update_check())
+        lr.assert_not_called()
+        dp.save_config({"update_checked_at": 0, "presets_dir": "kept"})
+        with mock.patch.object(dp, "latest_release", return_value="9.9.9"):
+            dp.start_update_check().join(5)
+        cfg = dp.load_config()
+        self.assertEqual((cfg["latest_version"], cfg["presets_dir"]), ("9.9.9", "kept"))
+        self.assertGreater(cfg["update_checked_at"], 0)
+
+    def test_no_update_check_outside_a_terminal(self):
+        with mock.patch.object(dp, "start_update_check") as check, \
+                mock.patch.object(dp.sys, "argv", ["x", "list"]), redirect_stdout(io.StringIO()):
+            dp.main()
+        check.assert_not_called()
+        with mock.patch.dict(os.environ, {"DISCORD_PRESETS_NO_UPDATE_CHECK": "1"}):
+            self.assertFalse(dp.update_checks_on())
+
+    def run_update(self, kind, latest="2.0.0", os_name=None):
+        patches = [mock.patch.object(dp, "latest_release", return_value=latest),
+                   mock.patch.object(dp, "install_kind", return_value=kind),
+                   mock.patch.object(dp, "__version__", "1.0.0"),
+                   mock.patch.object(dp, "_find_uv", return_value="/bin/uv")]
+        if os_name:
+            patches.append(mock.patch.object(dp.os, "name", os_name))
+        for p in patches:
+            p.start()
+        try:
+            with redirect_stdout(io.StringIO()) as out:
+                dp.cmd_update()
+        finally:
+            for p in reversed(patches):
+                p.stop()
+        return out.getvalue()
+
+    def test_update_when_already_latest(self):
+        with mock.patch.object(dp.subprocess, "run") as run:
+            self.assertIn("latest version", self.run_update("uv", latest="1.0.0"))
+        run.assert_not_called()
+
+    def test_update_with_uv_installs_the_release_tag(self):
+        with mock.patch.object(dp.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+            out = self.run_update("uv", os_name="posix")
+        cmd = run.call_args[0][0]
+        self.assertEqual(cmd[:4], ["/bin/uv", "tool", "install", "--force"])
+        self.assertIn("/archive/refs/tags/v2.0.0.zip", cmd[4])
+        self.assertIn("Updated to 2.0.0", out)
+
+    def test_update_on_windows_waits_for_this_window_to_close(self):
+        with mock.patch.object(dp.subprocess, "Popen") as popen, \
+                mock.patch.object(dp.subprocess, "run") as run:
+            out = self.run_update("uv", os_name="nt")
+        run.assert_not_called()  # never replaced while running
+        script = popen.call_args[0][0][-1]
+        self.assertIn(f"Wait-Process -Id {os.getpid()}", script)
+        self.assertIn("v2.0.0.zip", script)
+        self.assertIn("new window", out)
+
+    def test_update_portable_copy_replaces_the_file(self):
+        here = dp.PRESETS_DIR / "discord_presets.py"
+        here.write_text('__version__ = "1.0.0"\n', encoding="utf-8")
+
+        def served(code):
+            r = mock.MagicMock()
+            r.__enter__.return_value = r
+            r.read.return_value = code
+            r.geturl.return_value = "https://objects.githubusercontent.com/x"
+            return mock.patch.object(dp.urllib.request, "urlopen", return_value=r)
+
+        with mock.patch.object(dp, "__file__", str(here)):
+            for bad in (b'__version__ = "1.5.0"\n', b'__version__ = "2.0.0"\nthis is not python(',
+                        b"\xff\xfe"):
+                with self.subTest(bad=bad), served(bad), self.assertRaises(dp.ApiError):
+                    self.run_update("portable")
+                self.assertEqual(here.read_text(encoding="utf-8"), '__version__ = "1.0.0"\n')
+            with served(b'__version__ = "2.0.0"\nprint("new")\n'):
+                self.assertIn("Updated to 2.0.0", self.run_update("portable"))
+        self.assertIn('"2.0.0"', here.read_text(encoding="utf-8"))
+
+    def test_update_git_checkout_says_git_pull(self):
+        self.assertIn("git pull", self.run_update("git"))
 
     # --- security: a preset folder from someone else -------------------------
 
